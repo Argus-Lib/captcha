@@ -1,0 +1,32 @@
+{
+  "name": "@argus-lib/captcha-verify",
+  "version": "0.1.0",
+  "description": "Argus CAPTCHA business-backend verify SDK — middleware: reads token from a header, verifies per configured routes (signed offline / opaque online).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@argus-lib/captcha-core": "workspace:*",
+    "fastify-plugin": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

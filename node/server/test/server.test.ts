@@ -194,3 +194,47 @@ describe("rate limiting / health", () => {
     expect(res.json().error.code).toBe("ARGUS_UNKNOWN_SITEKEY");
   });
 });
+
+describe("opaque one-time token mode", () => {
+  let oapp: FastifyInstance;
+  const oOpts: ArgusOptions = {
+    ...opts,
+    sites: { [SITEKEY]: { ...opts.sites[SITEKEY]!, tokenMode: "opaque" } },
+  };
+
+  beforeAll(async () => {
+    oapp = await buildApp(oOpts);
+    await oapp.ready();
+  });
+  afterAll(async () => {
+    await oapp.close();
+  });
+
+  async function getOpaqueToken(): Promise<string> {
+    const r = await oapp.inject({ method: "POST", url: "/v1/challenge/init", headers: { origin: "http://localhost:8080" }, payload: { sitekey: SITEKEY, type: "pow" } });
+    const ticket = r.headers["x-argus-ticket"] as string;
+    const s = (await oapp.inject({ method: "POST", url: "/__test/solve", payload: { sitekey: SITEKEY, ticket, type: "pow" } })).json();
+    const body: Record<string, unknown> = { sitekey: SITEKEY, type: "pow", answer: s.answer, trail: s.trail, signals: s.signals };
+    const ans = await oapp.inject({ method: "POST", url: "/v1/challenge/answer", headers: { "x-argus-ticket": ticket }, payload: body });
+    return ans.json().token as string;
+  }
+
+  it("issues an opt_ token", async () => {
+    const token = await getOpaqueToken();
+    expect(token.startsWith("opt_")).toBe(true);
+  });
+
+  it("siteverify consumes it once; second call fails", async () => {
+    const token = await getOpaqueToken();
+    const v1 = await oapp.inject({ method: "POST", url: "/v1/siteverify", payload: { secret: SECRET, response: token, sitekey: SITEKEY } });
+    expect(v1.json().success).toBe(true);
+    const v2 = await oapp.inject({ method: "POST", url: "/v1/siteverify", payload: { secret: SECRET, response: token, sitekey: SITEKEY } });
+    expect(v2.json().success).toBe(false);
+    expect(v2.json().codes[0]).toBe("TOKEN_INVALID_OR_USED");
+  });
+
+  it("rejects a forged opt_ token", async () => {
+    const v = await oapp.inject({ method: "POST", url: "/v1/siteverify", payload: { secret: SECRET, response: "opt_forgedxxxxxxxx", sitekey: SITEKEY } });
+    expect(v.json().success).toBe(false);
+  });
+});

@@ -158,18 +158,35 @@ export function buildChallenge(
   return { ticket: sealed, type, payload, expiresAt: now + ttl };
 }
 
-/** Mint a signed token after a successful server-side judge. */
-export function mintToken(
+/**
+ * Mint a token after a successful server-side judge.
+ *
+ * - tokenMode "signed" (default): HMAC-signed token, verified OFFLINE by the site.
+ * - tokenMode "opaque": a random one-time token stored server-side; verified
+ *   ONLINE via /v1/siteverify which consumes it (single-use).
+ */
+export async function mintToken(
   ctx: ArgusContext,
   site: SiteConfig,
   sitekey: string,
   type: ChallengeType,
   risk: number,
   cdata?: string,
-): { token: string; expiresAt: number } {
+): Promise<{ token: string; expiresAt: number }> {
   const now = Math.floor(Date.now() / 1000);
   // Token TTL is independent of ticket TTL: default 300s, capped at 900s.
   const tokenTtl = Math.min(900, Math.max(60, site.tokenTtlSec ?? 300));
+  const exp = now + tokenTtl;
+  const rs = Math.max(0, Math.min(100, Math.round(risk)));
+
+  if (site.tokenMode === "opaque") {
+    // Random unguessable token; the value stored is the claims blob siteverify reads.
+    const token = `opt_${b64urlEncode(randomBytesN(32))}`;
+    const stored = JSON.stringify({ sk: sitekey, ch: type, rs, iat: now, exp, cd: cdata ? cdata : undefined });
+    await ctx.store.set(`argus:ot:${token}`, stored, tokenTtl);
+    return { token, expiresAt: exp };
+  }
+
   const token = signToken(
     {
       kid: site.kid,
@@ -177,14 +194,14 @@ export function mintToken(
       ch: type,
       mode: ctx.mode,
       iat: now,
-      exp: now + tokenTtl,
+      exp,
       jti: newJti(),
-      rs: Math.max(0, Math.min(100, Math.round(risk))),
+      rs,
       cd: cdata ? b64urlEncode(sha256Bytes(cdata)) : undefined,
     },
     site.secret,
   );
-  return { token, expiresAt: now + tokenTtl };
+  return { token, expiresAt: exp };
 }
 
 export function verifyTokenForSite(

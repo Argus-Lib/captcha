@@ -55,8 +55,8 @@ form.addEventListener("submit", async (ev) => {
   try {
     const res = await fetch("/api/submit", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message: msg.value, token }),
+      headers: { "content-type": "application/json", "X-Argus-Token": token || "" },
+      body: JSON.stringify({ message: msg.value }),// NOTE: header carries the token
     });
     const data = await res.json();
     if (data.ok) {

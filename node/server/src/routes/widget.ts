@@ -107,8 +107,11 @@ document.getElementById("tabs").addEventListener("click", (e) => {
 document.getElementById("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const el = document.getElementById("result");
-  const r = await fetch("/v1/demo/submit", { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: hidden.value, message: document.getElementById("msg").value }) });
+  // Token travels in a header (X-Argus-Token) — the middleware reads it; the
+  // business handler never touches the token.
+  const r = await fetch("/v1/demo/submit", { method: "POST",
+    headers: { "content-type": "application/json", "X-Argus-Token": hidden.value },
+    body: JSON.stringify({ message: document.getElementById("msg").value }) });
   const d = await r.json();
   el.className = "result " + (d.ok ? "ok" : "err");
   el.textContent = d.ok ? "\\u2705 " + d.message : "\\u274c " + d.error;
@@ -158,14 +161,33 @@ build("auto");
     reply.type("text/javascript").header("Cache-Control", "no-cache").send(demoJs),
   );
 
-  // Demo submit: verifies the token offline (the real site-backend pattern).
+  // Demo submit: verifies the token the way a real site backend would.
+  // Reads the token from the X-Argus-Token header (the middleware pattern) with
+  // a body fallback. Supports both token models.
   app.post("/v1/demo/submit", async (req, reply) => {
     const body = (req.body ?? {}) as { token?: string; message?: string };
-    if (!body.token) return reply.code(400).send({ ok: false, error: "missing captcha token" });
+    const hdr = req.headers["x-argus-token"];
+    const token = (typeof hdr === "string" ? hdr : undefined) ?? body.token;
+    if (!token) return reply.code(400).send({ ok: false, error: "missing captcha token" });
+
+    if (token.startsWith("opt_")) {
+      // ONLINE path — the service consumes the one-time token.
+      const r = await fetch(new URL("/v1/siteverify", `http://127.0.0.1:${process.env.PORT ?? 8080}`), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ secret: opts.siteSecret, response: token, sitekey: opts.sitekey }),
+      });
+      const j = (await r.json()) as { success: boolean; challenge?: string; risk?: number; codes?: string[] };
+      if (!j.success) return reply.code(403).send({ ok: false, error: `captcha rejected: ${j.codes?.join(",")}` });
+      if ((j.risk ?? 0) > 80) return reply.code(403).send({ ok: false, error: `risk too high: ${j.risk}` });
+      return reply.send({ ok: true, message: `accepted via siteverify (challenge=${j.challenge}, risk=${j.risk})` });
+    }
+
+    // OFFLINE path — signed HMAC token.
     const { verifyToken } = await import("@argus-lib/captcha-core");
-    const r = verifyToken(body.token, opts.siteSecret, { sitekey: opts.sitekey });
+    const r = verifyToken(token, opts.siteSecret, { sitekey: opts.sitekey });
     if (!r.valid) return reply.code(403).send({ ok: false, error: `captcha rejected: ${r.code}` });
     if (r.claims.rs > 80) return reply.code(403).send({ ok: false, error: `risk too high: ${r.claims.rs}` });
-    return reply.send({ ok: true, message: `accepted (challenge=${r.claims.ch}, risk=${r.claims.rs})` });
+    return reply.send({ ok: true, message: `accepted offline (challenge=${r.claims.ch}, risk=${r.claims.rs})` });
   });
 }

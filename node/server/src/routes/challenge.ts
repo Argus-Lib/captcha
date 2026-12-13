@@ -183,7 +183,7 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
         await ctx.store.del(failKey);
 
         const cdata = typeof body.cdata === "string" ? body.cdata : undefined;
-        const minted = mintToken(ctx, site, sitekey, ticket.ch, result.risk, cdata);
+        const minted = await mintToken(ctx, site, sitekey, ticket.ch, result.risk, cdata);
         const clientId = (body.client as { id?: string } | undefined)?.id;
         if (ctx.mode === "c" && clientId) {
           await ctx.store.setRisk(clientId, result.risk, 3600);

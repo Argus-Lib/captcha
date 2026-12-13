@@ -66,6 +66,7 @@ function defaultSitesFromEnv(): Record<string, SiteConfig> {
       secret,
       allowedOrigins: (process.env.ARGUS_ALLOWED_ORIGINS ?? "*").split(",").map((s) => s.trim()),
       challenges: ["behavior", "pow", "slider", "image"],
+      tokenMode: (process.env.ARGUS_TOKEN_MODE as "signed" | "opaque" | undefined) ?? "signed",
     },
   };
 }

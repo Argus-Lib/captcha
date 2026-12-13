@@ -119,8 +119,9 @@ for (const challenge of ["pow", "slider", "image"]) {
 
 test("rejects submission with no token", async ({ page }) => {
   await page.goto(`${DEMO}/`, { waitUntil: "networkidle" });
+  // Missing token → middleware blocks with 403 (captcha_required).
   const resp = await page.request.post(`${DEMO}/api/submit`, { data: { message: "no token" } });
-  expect(resp.status()).toBe(400);
+  expect(resp.status()).toBe(403);
 });
 
 test("rejects a tampered token", async ({ page }) => {

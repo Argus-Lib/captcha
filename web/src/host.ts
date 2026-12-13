@@ -43,6 +43,7 @@ export class ArgusCaptcha {
   private pending: Pending | null = null;
   private origin: string;
   private messageHandler: (ev: MessageEvent) => void;
+  private lastToken: string | null = null;
 
   constructor(options: ArgusOptions) {
     if (!options.sitekey) throw new Error("Argus: sitekey is required");
@@ -51,6 +52,20 @@ export class ArgusCaptcha {
     this.origin = new URL(options.endpoint).origin;
     this.messageHandler = this.onMessage.bind(this);
     window.addEventListener("message", this.messageHandler);
+  }
+
+  /** The last successfully-issued token (null until a challenge passes). */
+  getToken(): string | null {
+    return this.lastToken;
+  }
+
+  /**
+   * Headers to attach to a request so the business-backend middleware can verify.
+   * Convenience for the header-token integration:
+   *   fetch("/api/submit", { headers: cap.authHeaders() })
+   */
+  authHeaders(header = "X-Argus-Token"): Record<string, string> {
+    return this.lastToken ? { [header]: this.lastToken } : {};
   }
 
   get widgetUrl(): string {
@@ -145,6 +160,7 @@ export class ArgusCaptcha {
         if (this.iframe) this.iframe.style.height = `${Math.max(90, msg.payload.height)}px`;
         break;
       case "argus:result": {
+        this.lastToken = msg.payload.token;
         this.opts.onSuccess?.(msg.payload);
         this.pending?.resolve(msg.payload);
         this.pending = null;

@@ -54,41 +54,49 @@ The service serves everything on **one port**: the widget (`/v1/widget/*`), the 
 
 The ticket rotates automatically in an HTTP header — **you never handle it**.
 
-## 3. Verify the token in YOUR backend (offline)
+## 3. Verify the token in YOUR backend (middleware, zero intrusion)
 
-Pick your language — all are in `backends/` and pass the same `spec/vectors`:
+**Recommended:** install the verify middleware once; it reads the token from the
+`X-Argus-Token` header and only guards the routes you configure. Your handlers
+contain **no captcha code**. Two token models (set `tokenMode` on the service):
 
-**Node**
-```js
-import { verifyToken } from "argus-captcha"; // backends/node
-const r = verifyToken(req.body["argus-token"], process.env.ARGUS_SITE_SECRET,
-                      { sitekey: "ark_live_demo" });
-if (!r.valid) return reject(r.code);
-if (r.claims.rs > 80) return reject("risk too high");
+- **`signed`** (default) — verify **offline** with your site secret (no network).
+- **`opaque`** — a random one-time token stored server-side; the middleware calls
+  `POST /v1/siteverify`, which **consumes it (single-use)**.
+
+```ts
+// Node — Fastify
+import { argusFastifyGuard } from "@argus-lib/captcha-verify";
+await app.register(argusFastifyGuard, {
+  sitekey: "ark_live_acme",
+  secret: process.env.ARGUS_SITE_SECRET,   // signed mode
+  mode: "opaque",                          // or "signed"
+  verifyUrl: "https://your-argus-host",    // opaque mode
+  routes: ["POST /api/submit"],            // only these routes are guarded
+  maxRisk: 80,
+});
+app.post("/api/submit", async (req) => ({ ok: true })); // zero captcha code here
 ```
 
-**Java** (one call, offline)
 ```java
-VerifyResult r = ArgusVerifier.verify(
-    req.getParameter("argus-token"),
-    System.getenv("ARGUS_SITE_SECRET"),
-    new VerifyOptions(null, 60L, "ark_live_demo", null, null, null, null));
-if (!r.valid()) throw new SecurityException(r.code());
+// Java (Spring) — register the interceptor for chosen paths only
+registry.addInterceptor(new ArgusInterceptor(sitekey, secret, verifyUrl, mode))
+        .addPathPatterns("/api/**");
 ```
 
-**Go**
 ```go
-claims, err := argus.Verify(token, os.Getenv("ARGUS_SITE_SECRET"),
-    argus.VerifyOptions{Sitekey: "ark_live_demo"})
-if err != nil { http.Error(w, err.Error(), http.StatusForbidden); return }
+// Go
+guard := argus.HeaderGuard(argus.GuardConfig{Sitekey: "ark_live_acme", Secret: secret, Routes: []string{"POST /api/submit"}})
+mux.Handle("/api/submit", guard(submit))
 ```
 
-**PHP · Python · Ruby · Rust · C++ · Zig** — see `backends/<lang>/` and `docs/backend-*.md`.
+Frontend sends the header automatically:
+```js
+await fetch("/api/submit", { method: "POST", headers: cap.authHeaders() });
+```
 
-> A **Java monolith** needs only two things: (a) point your page's SDK at a deployed
-> Argus service, (b) call `ArgusVerifier.verify(...)` in your controller. The big
-> Java service does not run or call Argus at runtime — verification is a local HMAC
-> check against the shared secret.
+> Full guide: [docs/backend-middleware.md](docs/backend-middleware.md). Manual
+> `verifyToken(token, secret)` is still available in every language (`backends/<lang>/`).
 
 ## 4. Generate keys & configure
 

@@ -2,5 +2,6 @@ packages:
   - "node/core"
   - "node/cli"
   - "node/server"
+  - "node/verify"
   - "web"
   - "demo/web"

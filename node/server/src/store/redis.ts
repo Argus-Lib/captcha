@@ -48,6 +48,22 @@ export class RedisStore implements Store {
     return this.client.get(key);
   }
 
+  async set(key: string, value: string, ttlSec: number): Promise<void> {
+    await this.client.set(key, value, "EX", ttlSec);
+  }
+
+  async take(key: string): Promise<string | null> {
+    // GETDEL is atomic (Redis 6.2+): read-and-consume in one op.
+    try {
+      return await this.client.getdel(key);
+    } catch {
+      // Fallback for older Redis: GET then DEL (small race window).
+      const v = await this.client.get(key);
+      if (v != null) await this.client.del(key);
+      return v;
+    }
+  }
+
   async del(key: string): Promise<void> {
     await this.client.del(key);
   }

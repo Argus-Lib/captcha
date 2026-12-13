@@ -1,7 +1,15 @@
 import { verifyToken } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
 
-/** POST /v1/siteverify — HTTP wrapper around the same offline verifier. */
+/**
+ * POST /v1/siteverify — online token validation.
+ *
+ * Supports BOTH token models:
+ *  - "signed" (HMAC): re-verified here (same logic the site could run offline);
+ *    one-time enforcement only in central mode via jti.
+ *  - "opaque" (`opt_...`): looked up in the store and CONSUMED on success —
+ *    strictly single-use. This is the "call the service to check it exists" model.
+ */
 export function siteverifyRoutes(app: import("fastify").FastifyInstance, ctx: ArgusContext) {
   app.post("/v1/siteverify", async (req, reply) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -16,6 +24,38 @@ export function siteverifyRoutes(app: import("fastify").FastifyInstance, ctx: Ar
     if (!siteEntry) return reply.send({ success: false, codes: ["TOKEN_UNKNOWN_KID"] });
     const [sitekey] = siteEntry;
 
+    // ---- Opaque one-time token ----
+    if (response.startsWith("opt_")) {
+      const raw = await ctx.store.take(`argus:ot:${response}`); // consume-once, atomic
+      if (raw === null) {
+        return reply.send({ success: false, codes: ["TOKEN_INVALID_OR_USED"] });
+      }
+      let claims: { sk?: string; ch?: string; rs?: number; iat?: number; exp?: number; cd?: string };
+      try {
+        claims = JSON.parse(raw) as typeof claims;
+      } catch {
+        return reply.send({ success: false, codes: ["TOKEN_MALFORMED"] });
+      }
+      const now = Math.floor(Date.now() / 1000);
+      if (typeof claims.exp === "number" && now > claims.exp) {
+        return reply.send({ success: false, codes: ["TOKEN_EXPIRED"] });
+      }
+      if (typeof body.sitekey === "string" && claims.sk !== body.sitekey) {
+        return reply.send({ success: false, codes: ["TOKEN_WRONG_SITEKEY"] });
+      }
+      if (typeof body.cdata === "string" && claims.cd !== body.cdata) {
+        return reply.send({ success: false, codes: ["TOKEN_CDATA_MISMATCH"] });
+      }
+      return reply.send({
+        success: true,
+        challenge: claims.ch,
+        risk: claims.rs,
+        issuedAt: claims.iat,
+        expiresAt: claims.exp,
+      });
+    }
+
+    // ---- Signed HMAC token ----
     const options = {
       sitekey: typeof body.sitekey === "string" ? body.sitekey : sitekey,
       cdata: typeof body.cdata === "string" ? body.cdata : undefined,
