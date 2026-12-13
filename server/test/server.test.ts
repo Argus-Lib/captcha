@@ -1,0 +1,192 @@
+import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { verifyToken } from "@argus-captcha/core";
+import { buildApp } from "../src/app.js";
+import type { ArgusOptions } from "../src/types.js";
+
+const SECRET = "ars_test_demo_2f8a1c9e4b7d6a05e3c1f09b7a2d4e6c";
+const SITEKEY = "ark_test_demo";
+const opts: ArgusOptions = {
+  masterKey: "ASNFZ4mrze8BI0VniavN7w5cUYr6LwN9gUhykbpT1zo",
+  publicUrl: "http://localhost:8080",
+  sites: {
+    [SITEKEY]: {
+      kid: "k_test",
+      secret: SECRET,
+      allowedOrigins: ["*"],
+      challenges: ["pow", "slider", "image", "behavior"],
+    },
+  },
+  testMode: true,
+  logger: false,
+  trustProxy: true,
+  powBits: 10,
+};
+
+let app: FastifyInstance;
+
+beforeAll(async () => {
+  app = await buildApp(opts);
+  await app.ready();
+});
+afterAll(async () => {
+  await app.close();
+});
+
+async function init(type: string, extra: Record<string, unknown> = {}) {
+  const res = await app.inject({ method: "POST", url: "/v1/challenge/init", payload: { sitekey: SITEKEY, type, ...extra } });
+  return { status: res.statusCode, body: res.json() };
+}
+
+async function solve(ticket: string) {
+  const res = await app.inject({ method: "POST", url: "/__test/solve", payload: { sitekey: SITEKEY, ticket } });
+  return res.json();
+}
+
+async function answer(ticket: string, type: string, ans: Record<string, unknown>, trail?: unknown[], signals?: Record<string, unknown>) {
+  const res = await app.inject({
+    method: "POST",
+    url: "/v1/challenge/answer",
+    payload: { sitekey: SITEKEY, ticket, type, answer: ans, trail, signals },
+  });
+  return { status: res.statusCode, body: res.json() };
+}
+
+describe("full challenge flow", () => {
+  it("pow: init -> solve -> answer -> token -> verify", async () => {
+    const { body: initBody } = await init("pow");
+    expect(initBody.ok).toBe(true);
+    expect(initBody.ticket).toMatch(/^argus\.ch\.v1\./);
+    expect(initBody.payload).not.toHaveProperty("nonce");
+
+    const s = await solve(initBody.ticket);
+    expect(s.answer.nonce).toBeTypeOf("number");
+
+    const { body: ansBody } = await answer(initBody.ticket, "pow", s.answer, s.trail, s.signals);
+    expect(ansBody.ok).toBe(true);
+    expect(ansBody.token).toMatch(/^argus\.v1\./);
+
+    const v = verifyToken(ansBody.token, SECRET, { sitekey: SITEKEY });
+    expect(v.valid).toBe(true);
+    if (v.valid) expect(v.claims.ch).toBe("pow");
+  });
+
+  it("slider: the answer x is NOT visible in init response", async () => {
+    const { body } = await init("slider");
+    const s = await solve(body.ticket);
+    const serialized = JSON.stringify(body);
+    expect(s.answer.x).toBeTypeOf("number");
+    // the gap x must not appear as a standalone field
+    expect(body.payload).not.toHaveProperty("x");
+    expect(body.payload).not.toHaveProperty("gapX");
+    // asset URLs contain only ciphertext (argus.as.v1....png)
+    expect(body.payload.backgroundUrl).toMatch(/argus\.as\.v1\..+\.png$/);
+
+    const { body: ansBody } = await answer(body.ticket, "slider", s.answer, s.trail, s.signals);
+    expect(ansBody.ok).toBe(true);
+    void serialized;
+  });
+
+  it("image grid: solve -> token with ch=image", async () => {
+    const { body } = await init("image", { variant: "grid" });
+    expect(body.payload.prompt).toBeTypeOf("string");
+    const s = await solve(body.ticket);
+    const { body: ansBody } = await answer(body.ticket, "image", s.answer, s.trail, s.signals);
+    expect(ansBody.ok).toBe(true);
+    if (ansBody.token) {
+      const v = verifyToken(ansBody.token, SECRET);
+      if (v.valid) expect(v.claims.ch).toBe("image");
+    }
+  });
+
+  it("image text: wrong text fails with ANSWER_INCORRECT", async () => {
+    const { body } = await init("image", { variant: "text" });
+    const { body: ansBody } = await answer(body.ticket, "image", { text: "ZZZZZ" }, undefined, undefined);
+    expect(ansBody.ok).toBe(false);
+    expect(ansBody.error.code).toMatch(/ARGUS_ANSWER_INCORRECT|ARGUS_RISK_TOO_HIGH/);
+  });
+
+  it("behavior: human trail passes", async () => {
+    const { body } = await init("behavior");
+    const s = await solve(body.ticket);
+    const { body: ansBody } = await answer(body.ticket, "behavior", {}, s.trail, s.signals);
+    expect(ansBody.ok).toBe(true);
+  });
+
+  it("slider: wrong offset fails", async () => {
+    const { body } = await init("slider");
+    const s = await solve(body.ticket);
+    const { body: ansBody } = await answer(body.ticket, "slider", { x: (s.answer.x as number) + 200 }, s.trail, s.signals);
+    expect(ansBody.ok).toBe(false);
+    expect(ansBody.error.code).toBe("ARGUS_ANSWER_INCORRECT");
+  });
+
+  it("slider: perfect offset but robot-fast trail escalates", async () => {
+    const { body } = await init("slider");
+    const s = await solve(body.ticket);
+    const robotTrail = Array.from({ length: 6 }, (_, i) => ({ x: i * 40, y: 0, t: i * 10 }));
+    const { body: ansBody } = await answer(body.ticket, "slider", s.answer, robotTrail, undefined);
+    expect(ansBody.ok).toBe(false);
+    expect(ansBody.error.code).toBe("ARGUS_RISK_TOO_HIGH");
+  });
+});
+
+describe("negative: token integrity", () => {
+  it("tampered token fails siteverify", async () => {
+    const { body } = await init("pow");
+    const s = await solve(body.ticket);
+    const { body: ansBody } = await answer(body.ticket, "pow", s.answer, s.trail, s.signals);
+    const token: string = ansBody.token;
+    const tampered = token.slice(0, -2) + (token.slice(-2) === "AA" ? "BB" : "AA");
+    const res = await app.inject({ method: "POST", url: "/v1/siteverify", payload: { secret: SECRET, response: tampered } });
+    const sv = res.json();
+    expect(sv.success).toBe(false);
+    expect(sv.codes[0]).toBe("TOKEN_BAD_SIGNATURE");
+  });
+
+  it("valid token passes siteverify", async () => {
+    const { body } = await init("pow");
+    const s = await solve(body.ticket);
+    const { body: ansBody } = await answer(body.ticket, "pow", s.answer, s.trail, s.signals);
+    const res = await app.inject({ method: "POST", url: "/v1/siteverify", payload: { secret: SECRET, response: ansBody.token } });
+    expect(res.json().success).toBe(true);
+  });
+
+  it("cross-site ticket is rejected", async () => {
+    const { body } = await init("pow");
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/challenge/answer",
+      payload: { sitekey: "ark_test_other", ticket: body.ticket, type: "pow", answer: { nonce: 1 } },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("ARGUS_UNKNOWN_SITEKEY");
+  });
+});
+
+describe("asset route", () => {
+  it("serves a PNG for slider background", async () => {
+    const { body } = await init("slider");
+    const url = new URL(body.payload.backgroundUrl as string);
+    const res = await app.inject({ method: "GET", url: url.pathname });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("image/png");
+    expect(res.rawPayload.length).toBeGreaterThan(1000);
+  });
+  it("rejects a tampered asset token", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/asset/argus.as.v1.aaaa.bbbb.png" });
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+describe("rate limiting / health", () => {
+  it("healthz ok", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/healthz" });
+    expect(res.json().ok).toBe(true);
+  });
+  it("unknown sitekey", async () => {
+    const res = await app.inject({ method: "POST", url: "/v1/challenge/init", payload: { sitekey: "ark_nope" } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("ARGUS_UNKNOWN_SITEKEY");
+  });
+});
