@@ -29,7 +29,7 @@ conformance: ## Run token vectors against every backend
 	@echo "== conformance done =="
 
 conformance-node:
-	@if command -v node >/dev/null; then node node/backend/conformance.mjs $(VECTOR); else echo "SKIP node (absent)"; fi
+	@if command -v node >/dev/null; then node node/verify/conformance.mjs $(VECTOR); else echo "SKIP node (absent)"; fi
 
 conformance-php:
 	@if command -v php >/dev/null; then php php/conformance.php $(VECTOR) 2>/dev/null; else echo "SKIP php (absent)"; fi

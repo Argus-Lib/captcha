@@ -33,3 +33,19 @@ for tc in v["invalid"]:
 
 print("PYTHON: all vectors passed" if fails == 0 else f"PYTHON: {fails} failures")
 sys.exit(0 if fails == 0 else 1)
+
+# --- guard smoke (header middleware core) ---
+try:
+    from argus_guard import Guard, GuardError, match_route
+    assert match_route("POST /api/*", "POST", "/api/submit") is True
+    assert match_route("POST /api/*", "GET", "/api/submit") is False
+    g = Guard(sitekey="k", secret="s", routes=["POST /api/*"], skip=["/health*"])
+    assert g.applies("POST", "/api/submit") and not g.applies("GET", "/healthz")
+    try:
+        g.check("POST", "/api/submit", None)
+        raise SystemExit("expected GuardError")
+    except GuardError as e:
+        assert e.code == "TOKEN_MISSING"
+    print("PYTHON: guard smoke passed")
+except ImportError:
+    pass

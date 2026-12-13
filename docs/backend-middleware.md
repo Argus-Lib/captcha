@@ -75,23 +75,56 @@ which the interceptor calls for signed tokens; for opaque it POSTs to
 ## Go — net/http middleware
 
 ```go
-guard := argus.HeaderGuard(argus.GuardConfig{
+guard := argus.NewGuard(argus.GuardConfig{
     Sitekey: "ark_live_acme",
-    Secret:  os.Getenv("ARGUS_SITE_SECRET"),
-    Header:  "X-Argus-Token",
+    Secret:  os.Getenv("ARGUS_SITE_SECRET"), // or VerifyURL: "..." for opaque
     Routes:  []string{"POST /api/submit"},
+    Skip:    []string{"/health*"},
+    MaxRisk: 80,
 })
-mux.Handle("/api/submit", guard(http.HandlerFunc(submit)))
-// submit runs only after the token is verified; claims are in the request context.
+mux.Handle("/api/submit", guard.Handler(http.HandlerFunc(submit)))
+// submit runs only after the token is verified; claims in r.Context().Value(argus.ClaimsContextKey).
 ```
 
-## PHP / Python / Ruby / Rust / C++
+## PHP — `ArgusCaptcha\Guard`
 
-Same shape — a request filter/middleware that:
-1. matches the configured route patterns,
-2. reads the token header (`X-Argus-Token` by default),
-3. verifies (offline HMAC for `signed`, or a POST to `/v1/siteverify` for `opaque`),
-4. returns 403 on failure, otherwise lets the request proceed and exposes the claims.
+```php
+$guard = new ArgusCaptcha\Guard([
+    'sitekey' => 'ark_live_acme', 'secret' => getenv('ARGUS_SITE_SECRET'),
+    'routes' => ['POST /api/submit'], 'skip' => ['/health*'], 'maxRisk' => 80,
+]);
+$claims = $guard->check($_SERVER['REQUEST_METHOD'], $path, $guard->tokenFromHeaders(getallheaders()));
+// or catch ArgusCaptcha\GuardException and return 403.
+```
+
+## Python — `argus_guard.Guard` (+ WSGI middleware)
+
+```python
+from argus_guard import Guard, GuardError, GuardMiddleware
+guard = Guard(sitekey="ark_live_acme", secret=SECRET,
+              routes=["POST /api/submit"], skip=["/health*"], max_risk=80)
+claims = guard.check(request.method, request.path, request.headers.get(guard.header))
+# WSGI: app = GuardMiddleware(app, guard)  → 403 on failure, claims in environ["argus.claims"]
+```
+
+## Ruby — `ArgusCaptcha::Guard` (+ Rack middleware)
+
+```ruby
+guard = ArgusCaptcha::Guard.new(sitekey: "ark_live_acme", secret: SECRET,
+                                routes: ["POST /api/submit"], skip: ["/health*"])
+claims = guard.check("POST", "/api/submit", env["HTTP_X_ARGUS_TOKEN"])
+# Rack: use ArgusCaptcha::GuardMiddleware, guard
+```
+
+## Java — `ArgusGuard` + `ArgusSpringInterceptor`
+
+```java
+ArgusGuard guard = ArgusGuard.builder()
+    .sitekey("ark_live_acme").secret(System.getenv("ARGUS_SITE_SECRET"))
+    .routes(List.of("POST /api/submit")).maxRisk(80).build();
+// Spring MVC: registry.addInterceptor(new ArgusSpringInterceptor(guard)).addPathPatterns("/api/**");
+// claims: (ArgusGuard.GuardClaims) request.getAttribute(ArgusSpringInterceptor.CLAIMS_ATTR)
+```
 
 The frontend puts the token in the header via the SDK:
 

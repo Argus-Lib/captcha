@@ -30,3 +30,19 @@ end
 
 puts fails.zero? ? "RUBY: all vectors passed" : "RUBY: #{fails} failures"
 exit(fails.zero? ? 0 : 1)
+
+# --- guard smoke ---
+begin
+  require_relative "lib/argus_guard"
+  ok = ArgusCaptcha::Guard.match_route("POST /api/*", "POST", "/api/submit") &&
+       !ArgusCaptcha::Guard.match_route("POST /api/*", "GET", "/api/submit")
+  g = ArgusCaptcha::Guard.new(sitekey: "k", secret: "s", routes: ["POST /api/*"], skip: ["/health*"])
+  ok &&= g.applies?("POST", "/api/submit") && !g.applies?("GET", "/healthz")
+  begin
+    g.check("POST", "/api/submit", nil); ok = false
+  rescue ArgusCaptcha::Guard::Error => e
+    ok &&= (e.code == "TOKEN_MISSING")
+  end
+  puts ok ? "RUBY: guard smoke passed" : "RUBY: guard smoke FAILED"
+rescue LoadError
+end
