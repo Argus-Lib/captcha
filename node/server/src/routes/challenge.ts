@@ -72,10 +72,16 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
         const variant = body.variant === "text" ? "text" : body.variant === "grid" ? "grid" : undefined;
         const risk = typeof body.riskHint === "number" ? Math.max(0, Math.min(100, body.riskHint)) : 0;
         const built = buildChallenge(ctx, site, body.sitekey as string, type, variant, risk);
+        // The ticket travels in a response header, so integrators never handle it
+        // in the body. A same-origin widget reads it via fetch Response.headers;
+        // the SDK stores and echoes it on the answer request automatically.
+        // Also exposed via `Access-Control-Expose-Headers` for cross-origin use.
+        reply.header("X-Argus-Ticket", built.ticket);
+        reply.header("X-Argus-Ticket-Expires", String(built.expiresAt));
+        reply.header("Access-Control-Expose-Headers", "X-Argus-Ticket, X-Argus-Ticket-Expires");
         return reply.send({
           ok: true,
           type: built.type,
-          ticket: built.ticket,
           expiresAt: built.expiresAt,
           mode: ctx.mode,
           payload: built.payload,
@@ -95,7 +101,12 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
       try {
         const sitekey = body.sitekey as string;
         const site = getSite(ctx, sitekey);
-        if (typeof body.ticket !== "string") {
+        // Ticket comes from the X-Argus-Ticket header (set automatically by the
+        // SDK); body.ticket is a backward-compat fallback for legacy/test clients.
+        const ticketStr =
+          (typeof req.headers["x-argus-ticket"] === "string" ? req.headers["x-argus-ticket"] : undefined) ??
+          (typeof body.ticket === "string" ? body.ticket : undefined);
+        if (typeof ticketStr !== "string" || !ticketStr) {
           throw new ArgusError("ARGUS_INVALID_REQUEST", 400, false, "ticket required");
         }
         const typeHint =
@@ -103,7 +114,7 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
             ? (body.type as ChallengeType)
             : undefined;
 
-        const ticket = openTicketTyped(ctx, site, sitekey, body.ticket, typeHint);
+        const ticket = openTicketTyped(ctx, site, sitekey, ticketStr, typeHint);
         const now = Math.floor(Date.now() / 1000);
         if (now > ticket.exp) {
           return reply.code(410).send(errBody("ARGUS_CHALLENGE_EXPIRED", "ticket expired", true));

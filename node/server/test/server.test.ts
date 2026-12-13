@@ -35,7 +35,10 @@ afterAll(async () => {
 
 async function init(type: string, extra: Record<string, unknown> = {}) {
   const res = await app.inject({ method: "POST", url: "/v1/challenge/init", payload: { sitekey: SITEKEY, type, ...extra } });
-  return { status: res.statusCode, body: res.json() };
+  const body = res.json();
+  // Ticket rides in the X-Argus-Ticket response header now.
+  const ticket = res.headers["x-argus-ticket"] as string;
+  return { status: res.statusCode, body: { ...body, ticket } };
 }
 
 async function solve(ticket: string) {

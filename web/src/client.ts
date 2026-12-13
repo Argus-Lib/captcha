@@ -48,24 +48,24 @@ export function embedOrigin(): string | undefined {
 export class ArgusClient {
   constructor(private endpoint: string) {}
 
-  private async post<T>(path: string, body: unknown): Promise<T> {
+  private async post<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<{ body: T; res: Response }> {
     const res = await fetch(new URL(path, this.endpoint), {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       credentials: "omit",
       body: JSON.stringify(body),
     });
-    return (await res.json()) as T;
+    return { body: (await res.json()) as T, res };
   }
 
-  init(args: {
+  async init(args: {
     sitekey: string;
     type?: string;
     variant?: "grid" | "text";
     cdata?: string;
     clientId?: string;
   }): Promise<ChallengeInitResponse> {
-    return this.post<ChallengeInitResponse>("/v1/challenge/init", {
+    const { body, res } = await this.post<Omit<ChallengeInitResponse, "ticket">>("/v1/challenge/init", {
       sitekey: args.sitekey,
       type: args.type ?? "auto",
       variant: args.variant,
@@ -73,6 +73,10 @@ export class ArgusClient {
       embedOrigin: embedOrigin(),
       client: { id: args.clientId },
     });
+    // The server hands the ticket in a response header so integrators never
+    // handle it in the body. Capture it transparently for the answer call.
+    const ticket = res.headers.get("X-Argus-Ticket") ?? "";
+    return { ...body, ticket } as ChallengeInitResponse;
   }
 
   answer(args: {
@@ -87,18 +91,22 @@ export class ArgusClient {
     /** ECIES-encrypted telemetry bundle (opaque "argus.tm.v1..." string). */
     telemetry?: string;
   }): Promise<AnswerResponse> {
-    return this.post<AnswerResponse>("/v1/challenge/answer", {
-      sitekey: args.sitekey,
-      type: args.type,
-      ticket: args.ticket,
-      answer: args.answer,
-      // Prefer encrypted telemetry; trail/signals fallback only when absent.
-      telemetry: args.telemetry,
-      trail: args.telemetry ? undefined : args.trail,
-      signals: args.telemetry ? undefined : args.signals,
-      client: args.client,
-      cdata: args.cdata,
-    });
+    // Ticket rides in the X-Argus-Ticket header, not the body.
+    return this.post<AnswerResponse>(
+      "/v1/challenge/answer",
+      {
+        sitekey: args.sitekey,
+        type: args.type,
+        answer: args.answer,
+        // Prefer encrypted telemetry; trail/signals fallback only when absent.
+        telemetry: args.telemetry,
+        trail: args.telemetry ? undefined : args.trail,
+        signals: args.telemetry ? undefined : args.signals,
+        client: args.client,
+        cdata: args.cdata,
+      },
+      { "X-Argus-Ticket": args.ticket },
+    ).then((r) => r.body);
   }
 }
 

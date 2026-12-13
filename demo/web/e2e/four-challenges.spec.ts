@@ -87,7 +87,9 @@ for (const challenge of ["pow", "slider", "image"]) {
     page.on("response", async (r) => {
       if (r.url().endsWith("/v1/challenge/init")) {
         try {
-          init.push((await r.json()) as InitPayload);
+          // The ticket now rides in the X-Argus-Ticket response header.
+          const obj = (await r.json()) as Omit<InitPayload, "ticket">;
+          init.push({ ...obj, ticket: r.headers()["x-argus-ticket"] ?? "" });
         } catch {
           /* ignore */
         }
