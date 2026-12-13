@@ -1,5 +1,5 @@
 {
-  "name": "@argus-captcha/demo-web",
+  "name": "@argus-lib/demo-web",
   "version": "0.0.0",
   "private": true,
   "description": "Argus demo: a protected form demonstrating all four challenges, plus an offline-verifying site backend.",
@@ -11,9 +11,9 @@
     "test": "playwright test"
   },
   "dependencies": {
-    "@argus-captcha/server": "workspace:*",
     "@fastify/static": "^8.0.3",
-    "fastify": "^5.2.1"
+    "fastify": "^5.2.1",
+    "@argus-lib/server": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.1",

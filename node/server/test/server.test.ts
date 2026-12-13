@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { verifyToken } from "@argus-captcha/core";
+import { verifyToken } from "@argus-lib/core";
 import { buildApp } from "../src/app.js";
 import type { ArgusOptions } from "../src/types.js";
 

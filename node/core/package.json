@@ -1,5 +1,5 @@
 {
-  "name": "@argus-captcha/core",
+  "name": "@argus-lib/core",
   "version": "0.1.0",
   "description": "Argus CAPTCHA core: token signing/verification, encrypted challenge tickets, PoW, scoring. Node + browser.",
   "type": "module",
@@ -12,7 +12,9 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "test": "vitest run",

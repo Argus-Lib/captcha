@@ -23,7 +23,7 @@ importers:
 
   demo/web:
     dependencies:
-      '@argus-captcha/server':
+      '@argus-lib/server':
         specifier: workspace:*
         version: link:../../node/server
       '@fastify/static':
@@ -42,13 +42,13 @@ importers:
 
   node/backend:
     dependencies:
-      '@argus-captcha/core':
+      '@argus-lib/core':
         specifier: workspace:*
         version: link:../core
 
   node/cli:
     dependencies:
-      '@argus-captcha/core':
+      '@argus-lib/core':
         specifier: workspace:*
         version: link:../core
 
@@ -73,7 +73,7 @@ importers:
 
   node/server:
     dependencies:
-      '@argus-captcha/core':
+      '@argus-lib/core':
         specifier: workspace:*
         version: link:../core
       '@fastify/cors':

@@ -4,4 +4,4 @@ export {
   type TokenClaims,
   type VerifyOptions,
   type VerifyResult,
-} from "@argus-captcha/core";
+} from "@argus-lib/core";

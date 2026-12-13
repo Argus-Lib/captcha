@@ -1,13 +1,20 @@
 {
-  "name": "@argus-captcha/cli",
+  "name": "@argus-lib/cli",
   "version": "0.1.0",
   "description": "Argus CLI: generate master keys, site keys, and verify configuration.",
   "type": "module",
   "license": "Apache-2.0",
-  "bin": { "argus": "./bin/argus.mjs" },
-  "files": ["bin", "dist"],
-  "scripts": { "build": "echo 'cli is plain ESM (no build)'" },
+  "bin": {
+    "argus": "./bin/argus.mjs"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "echo 'cli is plain ESM (no build)'"
+  },
   "dependencies": {
-    "@argus-captcha/core": "workspace:*"
+    "@argus-lib/core": "workspace:*"
   }
 }

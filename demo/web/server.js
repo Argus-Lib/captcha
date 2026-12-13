@@ -5,7 +5,7 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { verifyToken } from "@argus-captcha/server";
+import { verifyToken } from "@argus-lib/server";
 
 const here = dirname(fileURLToPath(import.meta.url));
 

@@ -35,14 +35,14 @@ async function verify() {
     console.error("usage: argus verify <token> [secret]  (or set ARGUS_SITE_SECRET)");
     process.exit(2);
   }
-  const { verifyToken } = await import("@argus-captcha/core");
+  const { verifyToken } = await import("@argus-lib/core");
   const r = verifyToken(token, secret);
   console.log(JSON.stringify(r, null, 2));
   process.exit(r.valid ? 0 : 1);
 }
 
 function help() {
-  console.log(`@argus-captcha/cli
+  console.log(`@argus-lib/cli
 Usage: argus <command>
 
 Commands:
