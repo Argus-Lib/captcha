@@ -43,3 +43,21 @@ docs/        integration and operations guides
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Status
+
+| Component | State |
+|---|---|
+| Protocol spec + vectors | ✅ |
+| `@argus-captcha/core` (crypto, tokens, tickets, PoW, scoring) | ✅ 28 tests |
+| `@argus-captcha/server` (Fastify, 4 challenges, stateless+central) | ✅ 14 tests |
+| Web SDK (iframe widget, "I'm human" flow, 4 challenge panes) | ✅ |
+| Demo (protected form + offline verify) | ✅ 5 Playwright e2e |
+| backends: Node · PHP · Go · Rust · Python · Ruby · C++ | ✅ pass conformance |
+| backends: Java · Zig | skeleton (needs JDK17 / zig) |
+| Android (Kotlin WebView) · iOS (Swift WKWebView) | ✅ code; build with SDK/Xcode |
+
+```bash
+pnpm install && make conformance    # all backends against one vector set
+make demo                           # full stack at http://localhost:5174
+```
