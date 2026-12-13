@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plain-web Argus integration</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+    #captcha { margin: 16px 0; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Sign up (CAPTCHA protected)</h1>
+  <!-- 1) Put a placeholder div where the widget should appear. -->
+  <div id="captcha"></div>
+
+  <form id="form">
+    <input type="email" name="email" placeholder="you@example.com" required />
+    <!-- 2) The token lands here; submit it to YOUR backend. -->
+    <input type="hidden" id="tok" name="argus-token" />
+    <button type="submit" id="submit" disabled>Sign up</button>
+  </form>
+
+  <script type="module">
+    // 3) Load the SDK from the Argus service and mount it.
+    const ENDPOINT = "http://localhost:8080";          // <- your Argus service URL
+    const SITEKEY = "ark_live_demo";                    // <- your public sitekey
+    const { ArgusCaptcha } = await import(`${ENDPOINT}/v1/widget/index.js`);
+    const cap = new ArgusCaptcha({
+      sitekey: SITEKEY,
+      endpoint: ENDPOINT,
+      onSuccess: (r) => {
+        document.getElementById("tok").value = r.token;
+        document.getElementById("submit").disabled = false;
+      },
+      onError: (e) => console.error("captcha error:", e),
+    });
+    cap.mount(document.getElementById("captcha"));
+    await cap.execute();  // shows "I'm human" -> challenge
+
+    // The form posts argus-token to your backend, which verifies it OFFLINE.
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      // Example: POST to YOUR backend endpoint that calls verifyToken(...)
+      console.log("submitting token:", document.getElementById("tok").value.slice(0, 20) + "...");
+    });
+  </script>
+</body>
+</html>

@@ -1,22 +1,30 @@
+# Argus CAPTCHA — single-container verification service.
+# Serves: API (/v1/challenge/*, /v1/siteverify), the widget (/v1/widget/*),
+# assets (/v1/asset/*), and an optional built-in demo page at "/".
 FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* tsconfig.base.json ./
 COPY node/core ./node/core
 COPY node/server ./node/server
+COPY web ./web
 RUN pnpm install --frozen-lockfile=false
-RUN pnpm --filter @argus-lib/captcha-core build && pnpm --filter @argus-lib/captcha-server build
+RUN pnpm --filter @argus-lib/captcha-core build \
+ && pnpm --filter @argus-lib/captcha-server build \
+ && pnpm --filter @argus-lib/captcha-web build
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 RUN corepack enable
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/node/core/dist ./node/core/dist
-COPY --from=build /app/node/core/package.json ./node/core/package.json
-COPY --from=build /app/node/server/dist ./node/server/dist
-COPY --from=build /app/node/server/package.json ./node/server/package.json
-COPY --from=build /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY --from=build /app/node/core ./node/core
+COPY --from=build /app/node/server ./node/server
+# Widget files served at /v1/widget/*
+COPY --from=build /app/web/dist ./web/dist
+ENV ARGUS_WIDGET_DIR=/app/web/dist
 WORKDIR /app/node/server
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/v1/healthz || exit 1

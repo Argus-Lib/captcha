@@ -47,6 +47,7 @@ function loadConfig(): ArgusOptions {
     powBits: raw.powBits ?? (process.env.ARGUS_POW_BITS ? Number(process.env.ARGUS_POW_BITS) : 20),
     trustProxy: raw.trustProxy ?? true,
     testMode: raw.testMode ?? process.env.ARGUS_TEST_MODE === "1",
+    builtinDemo: process.env.ARGUS_BUILTIN_DEMO !== "0",
     logger: true,
   };
 }

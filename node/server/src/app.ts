@@ -70,6 +70,9 @@ export async function buildApp(opts: ArgusOptions): Promise<FastifyInstance> {
       directives: {
         defaultSrc: ["'none'"],
         frameAncestors: ["*"],
+        // Allow same-origin <iframe> (the built-in demo embeds the widget; the
+        // widget page itself is same-origin with the service).
+        frameSrc: ["'self'"],
         imgSrc: ["'self'", "data:"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],

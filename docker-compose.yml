@@ -1,0 +1,29 @@
+# Argus CAPTCHA — single-service deployment.
+#
+#   docker compose up --build
+#   open http://localhost:8080        <- built-in demo (verify + submit)
+#
+# One service, one port. It serves the widget (/v1/widget/*), the challenge API,
+# the asset images, AND a built-in demo page at "/" that verifies tokens offline.
+# To protect YOUR site: point your page's SDK endpoint at http://your-host:8080
+# and verify the token in your own backend with the matching offline SDK
+# (backends/node|java|go|php|...). Set a strong ARGUS_MASTER_KEY + site secret.
+services:
+  argus:
+    build:
+      context: .
+      dockerfile: node/server/Dockerfile
+    environment:
+      PORT: "8080"
+      # --- generate your own: npx @argus-lib/captcha-cli keygen (or openssl rand) ---
+      ARGUS_MASTER_KEY: "${ARGUS_MASTER_KEY:-ASNFZ4mrze8BI0VniavN7w5cUYr6LwN9gUhykbpT1zo}"
+      ARGUS_SITEKEY: "${ARGUS_SITEKEY:-ark_live_demo}"
+      ARGUS_SITE_SECRET: "${ARGUS_SITE_SECRET:-ars_live_demo_2f8a1c9e4b7d6a05e3c1f09b7a2d4e6c}"
+      ARGUS_KID: "${ARGUS_KID:-k_2026_01}"
+      ARGUS_ALLOWED_ORIGINS: "${ARGUS_ALLOWED_ORIGINS:-*}"
+      ARGUS_PUBLIC_URL: "${ARGUS_PUBLIC_URL:-http://localhost:8080}"
+      ARGUS_POW_BITS: "${ARGUS_POW_BITS:-20}"
+      # ARGUS_REDIS_URL: "redis://redis:6379"   # uncomment + add service for central mode
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

@@ -35,6 +35,8 @@ export interface ArgusOptions {
   powBits?: number;
   /** Expose /__test/solve helpers — ONLY for test environments. */
   testMode?: boolean;
+  /** Serve the built-in demo page at "/" (default true when a site exists). */
+  builtinDemo?: boolean;
   logger?: boolean;
 }
 

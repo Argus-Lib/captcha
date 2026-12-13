@@ -2,6 +2,13 @@
 
 Argus (Greek: the hundred-eyed watchdog) is an **open, self-hostable, multi-platform human-verification (CAPTCHA) toolkit**. Its core principle is *security by design, not by obscurity*: the whole backend is open source, yet it stays safe because every secret is deployed by you, every challenge answer is judged on the server, and every token is cryptographically signed.
 
+> **New here? → [QUICKSTART.md](QUICKSTART.md)** (5 minutes).
+>
+> Argus is **three pieces**: deploy the **verification service** (one Docker
+> container), embed the **frontend SDK** (a `<div>` + 3 lines), and `import` the
+> **offline verify SDK** in your backend (Node/Java/Go/PHP/…). Your backend verifies
+> tokens **offline** with a shared `site_secret` — it never calls the service.
+
 - **Frontends**: Web (iframe widget), Android (Kotlin WebView), iOS (Swift WKWebView)
 - **Backends (offline token verification)**: Node, PHP, Java, Go, Rust, C++, Zig, Python, Ruby
 - **Challenges**: invisible PoW, slider puzzle, image click / text, behavioral trail — with auto-escalation
