@@ -21,17 +21,11 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.8)
 
-  backends/node:
-    dependencies:
-      '@argus-captcha/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-
   demo/web:
     dependencies:
       '@argus-captcha/server':
         specifier: workspace:*
-        version: link:../../server
+        version: link:../../node/server
       '@fastify/static':
         specifier: ^8.0.3
         version: 8.3.0
@@ -46,13 +40,19 @@ importers:
         specifier: ^9.1.2
         version: 9.2.5
 
-  packages/cli:
+  node/backend:
     dependencies:
       '@argus-captcha/core':
         specifier: workspace:*
         version: link:../core
 
-  packages/core:
+  node/cli:
+    dependencies:
+      '@argus-captcha/core':
+        specifier: workspace:*
+        version: link:../core
+
+  node/core:
     dependencies:
       '@noble/ciphers':
         specifier: ^1.0.0
@@ -71,24 +71,11 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.8)
 
-  sdks/web:
-    dependencies:
-      '@noble/hashes':
-        specifier: ^1.7.0
-        version: 1.8.2
-    devDependencies:
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vite:
-        specifier: ^6.0.5
-        version: 6.4.6(@types/node@22.20.8)(tsx@4.23.16)
-
-  server:
+  node/server:
     dependencies:
       '@argus-captcha/core':
         specifier: workspace:*
-        version: link:../packages/core
+        version: link:../core
       '@fastify/cors':
         specifier: ^11.4.3
         version: 11.4.3
@@ -130,6 +117,19 @@ importers:
       ioredis:
         specifier: ^5.4.2
         version: 5.11.1
+
+  web:
+    dependencies:
+      '@noble/hashes':
+        specifier: ^1.7.0
+        version: 1.8.2
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vite:
+        specifier: ^6.0.5
+        version: 6.4.6(@types/node@22.20.8)(tsx@4.23.16)
 
 packages:
 

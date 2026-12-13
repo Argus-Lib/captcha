@@ -1,6 +1,7 @@
 packages:
-  - "packages/*"
-  - "server"
-  - "sdks/web"
-  - "backends/node"
+  - "node/core"
+  - "node/cli"
+  - "node/server"
+  - "node/backend"
+  - "web"
   - "demo/web"

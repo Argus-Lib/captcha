@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 #[test]
 fn token_vectors() {
-    let raw = std::fs::read_to_string("../../spec/vectors/token-v1.json").expect("read vectors");
+    let raw = std::fs::read_to_string("../spec/vectors/token-v1.json").expect("read vectors");
     let v: Value = serde_json::from_str(&raw).expect("parse");
     let secret = v["secret"].as_str().unwrap();
     let now = v["now"].as_i64().unwrap();

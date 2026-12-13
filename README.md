@@ -32,13 +32,16 @@ make demo          # docker compose up: argus-server + redis + demo site
 
 ```
 spec/        Language-neutral protocol + JSON schemas + test vectors (single source of truth)
-packages/    @argus-captcha/core (crypto), @argus-captcha/cli (keygen)
-server/      @argus-captcha/server (Fastify standalone service + embeddable plugin)
-sdks/        web / android / ios frontends
-backends/    node php java go rust cpp zig python ruby — offline verify SDKs
+node/        core (crypto) · cli (keygen) · server (Fastify) · backend (Node verifier)
+web/         iframe widget + <argus-captcha> host SDK (reused by mobile WebViews)
+android/     Kotlin WebView shell   ios/  Swift WKWebView shell
+python/ ruby/ go/ rust/ php/ cpp/ java/ zig/   offline verify SDKs (one dir per language)
 demo/        runnable web demo + docker compose
 docs/        integration and operations guides
 ```
+
+Each language is an isolated directory; all share `spec/vectors` so a token signed by
+the service verifies identically everywhere (`make conformance`).
 
 ## License
 

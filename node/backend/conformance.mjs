@@ -1,5 +1,5 @@
 // Runs the shared token vectors against the Node verifier.
-// Usage: node conformance.mjs ../../spec/vectors/token-v1.json
+// Usage: node conformance.mjs ../spec/vectors/token-v1.json
 import { readFileSync } from "node:fs";
 import { verifyToken } from "./index.mjs";
 

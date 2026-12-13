@@ -18,10 +18,11 @@ function resolveWidgetDir(): string | null {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     process.env.ARGUS_WIDGET_DIR,
-    // packaged: server/dist -> ../../sdks/web/dist
-    join(here, "..", "..", "sdks", "web", "dist"),
-    join(process.cwd(), "..", "sdks", "web", "dist"),
-    join(process.cwd(), "sdks", "web", "dist"),
+    // packaged: node/server/dist -> ../../../web/dist (captcha root/web/dist)
+    join(here, "..", "..", "..", "web", "dist"),
+    join(process.cwd(), "..", "..", "web", "dist"),
+    join(process.cwd(), "..", "web", "dist"),
+    join(process.cwd(), "web", "dist"),
     join(here, "widget"),
   ].filter(Boolean) as string[];
   for (const c of candidates) {
