@@ -50,6 +50,8 @@ export interface Store {
   consume(key: string, ttlSec: number): Promise<boolean>;
   /** Read a value. */
   get(key: string): Promise<string | null>;
+  /** Delete a key (used to reset failure counters on success). */
+  del(key: string): Promise<void>;
   /** Record a risk score for a client (short history). */
   setRisk(clientId: string, score: number, ttlSec: number): Promise<void>;
   close(): Promise<void>;

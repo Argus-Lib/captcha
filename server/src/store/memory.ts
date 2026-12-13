@@ -35,6 +35,11 @@ export class MemoryStore implements Store {
     return null;
   }
 
+  async del(key: string): Promise<void> {
+    this.counters.delete(key);
+    this.flags.delete(key);
+  }
+
   async setRisk(clientId: string, score: number, ttlSec: number): Promise<void> {
     this.risks.set(clientId, { score, ttl: ttlSec });
   }

@@ -6,6 +6,14 @@ import { buildChallenge, checkOrigin, getSite, mintToken, resolveAutoType } from
 
 const CHALLENGE_TYPES: ChallengeType[] = ["pow", "slider", "image", "behavior"];
 
+function safeServiceOrigin(publicUrl: string): string {
+  try {
+    return new URL(publicUrl).origin;
+  } catch {
+    return publicUrl;
+  }
+}
+
 export function errBody(
   code: string,
   message: string,
@@ -52,7 +60,14 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
       const body = (req.body ?? {}) as Record<string, unknown>;
       try {
         const site = getSite(ctx, body.sitekey);
-        checkOrigin(site, req.headers.origin, req.headers.referer);
+        const serviceOrigin = safeServiceOrigin(ctx.opts.publicUrl);
+        checkOrigin(
+          site,
+          typeof body.embedOrigin === "string" ? body.embedOrigin : undefined,
+          req.headers.origin,
+          req.headers.referer,
+          serviceOrigin,
+        );
         const type = resolveAutoType(site, typeof body.type === "string" ? body.type : "auto");
         const variant = body.variant === "text" ? "text" : body.variant === "grid" ? "grid" : undefined;
         const risk = typeof body.riskHint === "number" ? Math.max(0, Math.min(100, body.riskHint)) : 0;
@@ -94,11 +109,12 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
           return reply.code(410).send(errBody("ARGUS_CHALLENGE_EXPIRED", "ticket expired", true));
         }
 
-        // Per-IP failure cap (central via store, stateless best-effort memory)
+        // Per-IP failure cap, only for genuine wrong answers (not escalations).
         const ip = req.ip;
         const failKey = `argus:fail:${sitekey}:${ip}`;
+        const failCap = ctx.opts.testMode ? 1_000_000 : 5;
         const failures = Number((await ctx.store.get(failKey)) ?? 0);
-        if (failures >= 5) {
+        if (failures >= failCap) {
           return reply.send(errBody("ARGUS_TOO_MANY_FAILURES", "too many failures", true));
         }
 
@@ -117,7 +133,8 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
         });
 
         if (!result.ok) {
-          await ctx.store.incr(failKey, 600);
+          // Escalation (behavioral risk) is not a failure — it routes the client
+          // to a harder challenge. Only a genuine wrong answer counts.
           if (result.escalate) {
             const next = buildChallenge(ctx, site, sitekey, result.escalate, undefined, result.risk);
             return reply.send({
@@ -127,10 +144,14 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
               requestId: req.id,
             });
           }
+          await ctx.store.incr(failKey, 600);
           return reply.send(
             errBody("ARGUS_ANSWER_INCORRECT", result.reason ?? "incorrect", true, { attemptsLeft: 1 }),
           );
         }
+
+        // Success resets the per-IP failure counter.
+        await ctx.store.del(failKey);
 
         const cdata = typeof body.cdata === "string" ? body.cdata : undefined;
         const minted = mintToken(ctx, site, sitekey, ticket.ch, result.risk, cdata);

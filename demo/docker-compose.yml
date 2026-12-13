@@ -1,0 +1,39 @@
+# Local demo stack: Argus service (stateless) + protected demo site.
+# Run: docker compose up --build   -> open http://localhost:5174
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["6379:6379"]
+
+  argus:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    environment:
+      PORT: "8080"
+      ARGUS_MASTER_KEY: "ASNFZ4mrze8BI0VniavN7w5cUYr6LwN9gUhykbpT1zo" # DEMO ONLY
+      ARGUS_SITEKEY: "ark_live_demo"
+      ARGUS_SITE_SECRET: "ars_live_demo_2f8a1c9e4b7d6a05e3c1f09b7a2d4e6c" # DEMO ONLY
+      ARGUS_KID: "k_2026_01"
+      ARGUS_ALLOWED_ORIGINS: "http://localhost:5174"
+      ARGUS_PUBLIC_URL: "http://localhost:8080"
+      ARGUS_MODE: "central"
+      ARGUS_REDIS_URL: "redis://redis:6379"
+      ARGUS_POW_BITS: "18"
+      ARGUS_TEST_MODE: "1"
+    ports: ["8080:8080"]
+    depends_on: [redis]
+
+  demo:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./web:/app
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile=false && node server.js"
+    environment:
+      ARGUS_SITE_SECRET: "ars_live_demo_2f8a1c9e4b7d6a05e3c1f09b7a2d4e6c" # DEMO ONLY
+      ARGUS_PUBLIC_URL: "http://localhost:8080"
+      DEMO_PORT: "5174"
+    ports: ["5174:5174"]
+    depends_on: [argus]

@@ -54,7 +54,10 @@ export function widgetRoutes(app: FastifyInstance) {
       .header("Content-Type", MIME[ext] ?? "application/octet-stream")
       .header("Cache-Control", ext === ".html" ? "no-cache" : "public, max-age=3600")
       .header("X-Content-Type-Options", "nosniff")
-      // Widget page may be framed by any site (origin checked server-side on init).
+      // These files are public and imported cross-origin by embedding sites.
+      .header("Access-Control-Allow-Origin", "*")
+      .header("Cross-Origin-Resource-Policy", "cross-origin")
+      // Widget page may be framed by any site (per-site origin checked on init).
       .header("Content-Security-Policy", "frame-ancestors *")
       .send(createReadStream(abs));
   });

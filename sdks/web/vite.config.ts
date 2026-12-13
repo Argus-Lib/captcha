@@ -6,6 +6,10 @@ import { copyFileSync, mkdirSync } from "node:fs";
 //  1. dist/index.js  — host SDK (ESM) for sites to import / <script>
 //  2. dist/widget.js + widget.html + widget.css — the iframe widget page
 export default defineConfig({
+  base: "./",
+  worker: {
+    format: "es",
+  },
   build: {
     lib: {
       entry: { index: "src/index.ts", widget: "src/widget-main.ts" },

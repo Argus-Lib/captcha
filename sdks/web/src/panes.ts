@@ -42,6 +42,8 @@ async function submit(
 const powPane: Pane = async (host, ctx) => {
   const p = ctx.challenge.payload as { challenge: string; difficultyBits: number };
   host.replaceChildren(el("div", { class: "argus-row" }, `Verifying you are human… (difficulty ${p.difficultyBits})`));
+  // Vite bundles the TS worker and rewrites this URL; base:"./" keeps it relative
+  // so it resolves under the widget's served path (/v1/widget/assets/...).
   const worker = new Worker(new URL("./pow.worker.ts", import.meta.url), { type: "module" });
   const nonce = await new Promise<number>((resolve, reject) => {
     worker.onmessage = (ev: MessageEvent<{ ok: boolean; nonce?: number; error?: string }>) => {
@@ -148,9 +150,12 @@ const imagePane: Pane = async (host, ctx) => {
     return;
   }
 
-  // grid
+  // grid: submit once the user has made `targetCount` clicks (the expected
+  // number). `maxClicks` is only a hard upper bound (a stray extra click is
+  // still tolerated server-side, but we auto-submit at the expected count).
   const sampler = new TrailSampler();
-  const maxClicks = p.maxClicks ?? 3;
+  const targetCount = p.targetCount ?? 3;
+  const maxClicks = p.maxClicks ?? targetCount + 1;
   const clicks: Array<{ x: number; y: number; t: number }> = [];
   const marks: HTMLElement[] = [];
   let pendingSubmit = false;
@@ -168,7 +173,7 @@ const imagePane: Pane = async (host, ctx) => {
     mark.style.top = `${e.clientY - rect.top}px`;
     wrap.appendChild(mark);
     marks.push(mark);
-    if (clicks.length >= maxClicks) {
+    if (clicks.length >= targetCount) {
       pendingSubmit = true;
       await submit(ctx, { clicks }, sampler.points_());
     }

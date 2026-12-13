@@ -22,12 +22,47 @@ export function getSite(ctx: ArgusContext, sitekey: unknown): SiteConfig {
   return site;
 }
 
-export function checkOrigin(site: SiteConfig, origin: string | undefined, referer: string | undefined): void {
+/**
+ * Enforce the per-site origin allow-list.
+ *
+ * The widget iframe is same-origin with the Argus service, so the HTTP `Origin`
+ * header on its API calls is always the service's own origin — useless for
+ * identifying the embedding site. Instead the widget reports the embedding
+ * site's origin (from `document.referrer`) as `embedOrigin`. The browser sets
+ * referrer and a site cannot make it claim another origin, so this is a reliable
+ * (if not sole) signal.
+ *
+ * Policies per site.allowedOrigins:
+ *   ["*"]              -> allow anything (dev / public widgets)
+ *   explicit list      -> embedOrigin (or, for non-iframe clients, the request
+ *                         Origin/Referer) must be in the list
+ *   [] but serviceOrigin set -> only the service's own origin (CLI/mobile) allowed
+ */
+export function checkOrigin(
+  site: SiteConfig,
+  embedOrigin: string | undefined,
+  reqOrigin: string | undefined,
+  reqReferer: string | undefined,
+  serviceOrigin: string,
+): void {
   if (site.allowedOrigins.includes("*")) return;
-  const candidates = [origin, referer ? new URL(referer).origin : undefined].filter(Boolean) as string[];
-  if (candidates.length === 0) return; // some native clients send none
-  const ok = candidates.some((c) => site.allowedOrigins.includes(c));
-  if (!ok) throw new ArgusError("ARGUS_ORIGIN_NOT_ALLOWED", 403, false, "origin not allowed");
+
+  const claimed = embedOrigin ?? (reqReferer ? safeOrigin(reqReferer) : undefined) ?? reqOrigin;
+  // Non-browser clients (mobile SDKs, server-to-server) may send no origin.
+  if (!claimed) return;
+  // The service's own origin is always trusted (widget served by us).
+  if (claimed === serviceOrigin) return;
+  if (site.allowedOrigins.includes(claimed)) return;
+
+  throw new ArgusError("ARGUS_ORIGIN_NOT_ALLOWED", 403, false, "origin not allowed");
+}
+
+function safeOrigin(url: string): string | undefined {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
 }
 
 export function newSeed(): string {

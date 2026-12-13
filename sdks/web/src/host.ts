@@ -69,8 +69,12 @@ export class ArgusCaptcha {
     const iframe = document.createElement("iframe");
     iframe.src = this.widgetUrl;
     iframe.title = "Argus human verification";
-    // No allow-same-origin: the widget cannot touch the host origin.
-    iframe.setAttribute("sandbox", "allow-scripts allow-forms");
+    // allow-same-origin keeps the iframe's true origin (the Argus service), so
+    // its API calls are same-origin and it can keep its own session/storage.
+    // It is NOT same-origin with the host page, so the host stays isolated.
+    // allow-scripts alone would make the origin opaque ("null") and break same-
+    // origin fetches to the service.
+    iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
     iframe.setAttribute("allow", "clipboard-write");
     iframe.style.cssText = "width:100%;border:0;height:90px;transition:height .15s ease;";
     container.appendChild(iframe);

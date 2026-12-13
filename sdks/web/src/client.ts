@@ -35,6 +35,16 @@ export interface ClientInfo {
   dpr?: number;
 }
 
+/** The embedding site's origin, derived from document.referrer (browser-set). */
+export function embedOrigin(): string | undefined {
+  try {
+    if (!document.referrer) return undefined;
+    return new URL(document.referrer).origin;
+  } catch {
+    return undefined;
+  }
+}
+
 export class ArgusClient {
   constructor(private endpoint: string) {}
 
@@ -60,6 +70,7 @@ export class ArgusClient {
       type: args.type ?? "auto",
       variant: args.variant,
       cdata: args.cdata,
+      embedOrigin: embedOrigin(),
       client: { id: args.clientId },
     });
   }

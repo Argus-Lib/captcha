@@ -1,5 +1,4 @@
-import Fastify, { type FastifyInstance } from "fastify";
-import type { FastifyServerOptions } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fp from "fastify-plugin";
@@ -60,16 +59,21 @@ export async function buildApp(opts: ArgusOptions): Promise<FastifyInstance> {
   };
   const app = Fastify(serverOptions);
 
+  // Security headers. The widget page must be embeddable by arbitrary sites, so
+  // X-Frame-Options is disabled and framing is governed by CSP frame-ancestors
+  // (per-site origin is enforced in the challenge routes via embedOrigin).
   await app.register(helmet, {
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    xFrameOptions: false,
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'none'"],
-        // Widget iframe is embedded by arbitrary sites; per-site origin is
-        // enforced in the challenge routes, not the CSP frame-ancestors.
         frameAncestors: ["*"],
         imgSrc: ["'self'", "data:"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
+        connectSrc: ["'self'"],
       },
     },
   });

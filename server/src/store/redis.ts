@@ -48,6 +48,10 @@ export class RedisStore implements Store {
     return this.client.get(key);
   }
 
+  async del(key: string): Promise<void> {
+    await this.client.del(key);
+  }
+
   async setRisk(clientId: string, score: number, ttlSec: number): Promise<void> {
     await this.client.set(`argus:risk:${clientId}`, String(score), "EX", ttlSec);
   }

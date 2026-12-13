@@ -18,6 +18,46 @@ html[data-theme="dark"] {
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; color: var(--argus-fg); }
 #root { padding: 8px; min-height: 74px; display: flex; flex-direction: column; gap: 8px; }
+
+/* "I'm human" checkbox — primary entry, mirrors mainstream widgets */
+.argus-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 14px;
+  border: 1px solid var(--argus-border);
+  border-radius: 8px;
+  background: var(--argus-bg);
+  color: var(--argus-fg);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.argus-checkbox:disabled { cursor: default; }
+.argus-checkbox:not(:disabled):hover { border-color: var(--argus-accent); }
+.argus-box {
+  width: 24px; height: 24px; flex: 0 0 24px;
+  border: 2px solid var(--argus-border);
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+.argus-state-verified .argus-box { border-color: #16a34a; background: #16a34a; }
+.argus-state-checking .argus-box { border-color: var(--argus-accent); }
+.argus-check { color: #fff; font-size: 15px; line-height: 1; }
+.argus-spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--argus-accent) 30%, transparent);
+  border-top-color: var(--argus-accent);
+  animation: argus-spin 0.8s linear infinite;
+}
+@keyframes argus-spin { to { transform: rotate(360deg); } }
+.argus-label { flex: 1; }
+.argus-state-error .argus-label { color: var(--argus-error); }
+.argus-brand { font-size: 12px; color: var(--argus-muted); letter-spacing: 0.02em; }
+
 .argus-row {
   display: flex;
   align-items: center;

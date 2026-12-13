@@ -12,7 +12,9 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsx src/main.ts",
@@ -21,6 +23,7 @@
   },
   "dependencies": {
     "@argus-captcha/core": "workspace:*",
+    "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^12.0.1",
     "@fastify/rate-limit": "^10.2.1",
     "@napi-rs/canvas": "^0.1.65",
