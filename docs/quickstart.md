@@ -3,7 +3,7 @@
 ## 1. Generate keys
 
 ```bash
-npx @argus-captcha/cli keygen
+npx @argus-lib/captcha-cli keygen
 ```
 
 This prints a `masterKey` and a demo site `secret`. Store both in your secret manager.
@@ -52,7 +52,7 @@ The user clicks **I'm human**. An invisible behavioral check runs; if it's not c
 Verification is **offline** — your backend never calls the Argus service.
 
 ```js
-// Node (backends/node or @argus-captcha/server both export verifyToken)
+// Node (backends/node or @argus-lib/captcha-server both export verifyToken)
 import { verifyToken } from "argus-captcha";
 const r = verifyToken(body.token, process.env.ARGUS_SITE_SECRET, { sitekey: "ark_live_acme" });
 if (!r.valid) throw new Error(r.code);

@@ -12,8 +12,8 @@ Argus has three kinds of key material. Only **two** are secret.
 ## Generating
 
 ```bash
-npx @argus-captcha/cli keygen        # masterKey + one site
-npx @argus-captcha/cli secret        # a single random secret
+npx @argus-lib/captcha-cli keygen        # masterKey + one site
+npx @argus-lib/captcha-cli secret        # a single random secret
 ```
 
 ## Storing

@@ -19,9 +19,9 @@ export ARGUS_WIDGET_DIR="$(pwd)/sdks/web/dist"
 export ARGUS_TEST_MODE="${ARGUS_TEST_MODE:-1}"
 
 echo "Building packages..."
-pnpm --filter @argus-captcha/core build >/dev/null
-pnpm --filter @argus-captcha/web build >/dev/null
-pnpm --filter @argus-captcha/server build >/dev/null
+pnpm --filter @argus-lib/captcha-core build >/dev/null
+pnpm --filter @argus-lib/captcha-web build >/dev/null
+pnpm --filter @argus-lib/captcha-server build >/dev/null
 
 echo "Starting Argus service on :${ARGUS_PORT} ..."
 node server/dist/main.js &

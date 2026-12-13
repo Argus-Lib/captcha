@@ -5,7 +5,7 @@
   "description": "Argus demo: a protected form demonstrating all four challenges, plus an offline-verifying site backend.",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -n demo-site,argus -c green,blue \"node server.js\" \"pnpm --filter @argus-captcha/server dev\"",
+    "dev": "concurrently -n demo-site,argus -c green,blue \"node server.js\" \"pnpm --filter @argus-lib/captcha-server dev\"",
     "site": "node server.js",
     "build": "echo 'demo has no build step (static + node site backend)'",
     "test": "playwright test"

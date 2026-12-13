@@ -45,7 +45,7 @@
 
 ## Key hygiene
 
-- Generate with `npx @argus-captcha/cli keygen` (or `openssl rand`).
+- Generate with `npx @argus-lib/captcha-cli keygen` (or `openssl rand`).
 - Inject via env / mounted file with `${ENV}` expansion — **never** commit secrets (CI runs `gitleaks`).
 - Rotate site secrets with overlapping `kid`s: add new kid to both service and site, switch issuance, retire old kid after `max token TTL`.
 - The master key never leaves the Argus process; subkeys are HKDF-derived with domain-separated labels (`argus/ticket/v1`, `argus/asset/v1`, `argus/client-bind/v1`).

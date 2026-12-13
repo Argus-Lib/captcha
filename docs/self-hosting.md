@@ -5,7 +5,7 @@
 Argus runs as a single Fastify service. You can deploy it two ways:
 
 1. **Standalone** — `node server/dist/main.js` behind a TLS proxy (nginx/Caddy). The site's `<script>`/iframe points at it.
-2. **Embedded library** — `import { createArgusPlugin } from "@argus-captcha/server"` and `app.register(...)` inside your own Fastify app. Same routes, no separate process; the site secret never leaves your app.
+2. **Embedded library** — `import { createArgusPlugin } from "@argus-lib/captcha-server"` and `app.register(...)` inside your own Fastify app. Same routes, no separate process; the site secret never leaves your app.
 
 ## Modes
 
