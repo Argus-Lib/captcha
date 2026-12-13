@@ -205,8 +205,15 @@ const imagePane: Pane = async (host, ctx) => {
   host.replaceChildren();
   const wrap = el("div", { class: "argus-image" });
   if (p.prompt) wrap.appendChild(el("div", { class: "argus-prompt" }, p.prompt));
+  // A tightly-sized, relatively-positioned stage holds ONLY the image + overlay,
+  // so the click grid aligns pixel-perfectly with the image (the old code put
+  // the overlay on the wide flex wrapper, which misplaced it off to the side).
+  const stage = el("div", { class: "argus-image-stage" });
+  stage.style.width = `${p.width}px`;
+  stage.style.height = `${p.height}px`;
   const img = el("img", { src: p.assetUrl, width: String(p.width), height: String(p.height), draggable: "false", class: "argus-image-img" });
-  wrap.appendChild(img);
+  stage.appendChild(img);
+  wrap.appendChild(stage);
   host.appendChild(wrap);
 
   if (p.variant === "text") {
@@ -233,7 +240,7 @@ const imagePane: Pane = async (host, ctx) => {
   const targetCount = p.targetCount ?? 3;
   const selected = new Set<number>();
 
-  // overlay grid of cells on top of the image
+  // overlay grid of cells on top of the image, inside the image-sized stage
   const gridLayer = el("div", { class: "argus-grid-layer" });
   gridLayer.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
   gridLayer.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
@@ -247,8 +254,7 @@ const imagePane: Pane = async (host, ctx) => {
     });
     gridLayer.appendChild(cell);
   }
-  wrap.style.position = "relative";
-  wrap.appendChild(gridLayer);
+  stage.appendChild(gridLayer);
 
   const actions = el("div", { class: "argus-actions" });
   const submitBtn = el("button", { class: "argus-btn", type: "button" }, `Verify · 已选 0`);
