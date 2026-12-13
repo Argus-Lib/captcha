@@ -20,5 +20,23 @@
   "devDependencies": {
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
-  }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Argus-Lib/captcha.git"
+  },
+  "homepage": "https://github.com/Argus-Lib/captcha#readme",
+  "bugs": {
+    "url": "https://github.com/Argus-Lib/captcha/issues"
+  },
+  "keywords": [
+    "argus",
+    "security",
+    "captcha",
+    "defense"
+  ],
+  "author": "Argus-Lib contributors"
 }
