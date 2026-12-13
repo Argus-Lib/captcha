@@ -1,0 +1,38 @@
+{
+  "$id": "https://argus-captcha.dev/schemas/challenge-answer.response.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "challenge/answer response",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["ok", "token", "expiresAt", "challenge", "risk", "requestId"],
+      "properties": {
+        "ok": { "const": true },
+        "token": { "type": "string", "pattern": "^argus\\.v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$" },
+        "expiresAt": { "type": "integer" },
+        "challenge": { "enum": ["pow", "slider", "image", "behavior"] },
+        "risk": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "requestId": { "type": "string" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["ok", "error", "requestId"],
+      "properties": {
+        "ok": { "const": false },
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "string" },
+            "message": { "type": "string" },
+            "retryable": { "type": "boolean" },
+            "attemptsLeft": { "type": "integer" }
+          }
+        },
+        "next": { "type": "object" },
+        "requestId": { "type": "string" }
+      }
+    }
+  ]
+}

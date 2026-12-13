@@ -1,0 +1,16 @@
+{
+  "$id": "https://argus-captcha.dev/schemas/siteverify.response.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "siteverify response",
+  "type": "object",
+  "required": ["success"],
+  "properties": {
+    "success": { "type": "boolean" },
+    "challenge": { "enum": ["pow", "slider", "image", "behavior"] },
+    "risk": { "type": "integer" },
+    "issuedAt": { "type": "integer" },
+    "expiresAt": { "type": "integer" },
+    "jti": { "type": "string" },
+    "codes": { "type": "array", "items": { "type": "string" } }
+  }
+}

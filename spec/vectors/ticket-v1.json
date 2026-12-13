@@ -1,0 +1,10 @@
+{
+  "$comment": "Generation-time vector. AES-256-GCM/HKDF is non-deterministic, so only the decrypt side is asserted: deriving ticketKey from masterKeyHex and opening `ticket` with the given AAD must yield plaintextJson.",
+  "masterKeyHex": "0123456789abcdef0123456789abcdef",
+  "ticketKeyHex": "b0fda81662c55f9d8dd0967356020e9e277494ec0251a1f88104f6969740d13e",
+  "sitekey": "ark_live_demo",
+  "type": "slider",
+  "aad": "argus.ch.v1|ark_live_demo|slider",
+  "ticket": "argus.ch.v1.eH-gv-eBjNA1WaUS.IS3BQofMVHWpaY2V7dZJbhSEkPvyC6WRGqPny68w7BPxh6bBYe3Q_Xw_h8UsCf0bMmgTM9MYwJYJtVwWLYgMQJhsxFTeavSqdnnZQbcmNsNIlfiYdV0vT94mUqsWdrA9XjQJia1ZCHjHTIFiONvtV6BjTnXGu-8AQDiVwr8ZqLRrA_T3TXMhsL9yGBA9doWphb_9N04k9dt4qbIrOikhoultpjhqEIUxdTUYwgWtfFtBLbdL49xmMKukovf2CS_u8kbjM2NS_mb2x2ydEMohClUsRqzpa9v3DN4OMpk",
+  "plaintextJson": "{\"v\":1,\"sk\":\"ark_live_demo\",\"ch\":\"slider\",\"jti\":\"8f3a2b1c4d5e6f708192a3b4c5d6e7f8\",\"iat\":1765600000,\"exp\":1765600120,\"risk\":0,\"attempts\":0,\"ans\":{\"x\":182,\"tol\":6},\"seed\":\"a1b2c3d4e5f60718293a4b5c6d7e8f90\"}"
+}

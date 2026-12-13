@@ -1,0 +1,45 @@
+# Argus — Cross-platform CAPTCHA toolkit
+
+Argus (Greek: the hundred-eyed watchdog) is an **open, self-hostable, multi-platform human-verification (CAPTCHA) toolkit**. Its core principle is *security by design, not by obscurity*: the whole backend is open source, yet it stays safe because every secret is deployed by you, every challenge answer is judged on the server, and every token is cryptographically signed.
+
+- **Frontends**: Web (iframe widget), Android (Kotlin WebView), iOS (Swift WKWebView)
+- **Backends (offline token verification)**: Node, PHP, Java, Go, Rust, C++, Zig, Python, Ruby
+- **Challenges**: invisible PoW, slider puzzle, image click / text, behavioral trail — with auto-escalation
+- **Modes**: stateless (offline `HMAC` token verify) + optional centralized (Redis, one-time tokens, risk scoring)
+
+## Why it is safe even though the code is public
+
+| Threat | Defense |
+|---|---|
+| Forge a token | `HMAC-SHA256` signed with your site `secret` — only you and the site backend hold it |
+| Read the slider answer from the JSON | Answers live **only inside AES-256-GCM encrypted tickets**, never in clear JSON or URLs |
+| Replay a token | Short TTL + `jti` + optional `cdata` binding; centralized mode enforces one-time use via Redis |
+| Cross-site token reuse | Ticket AAD binds `sitekey`; token carries `sk`/`kid` |
+| Timing attacks | constant-time comparison everywhere |
+
+See [`docs/threat-model.md`](docs/threat-model.md) for the full model and known limits.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm build
+make demo          # docker compose up: argus-server + redis + demo site
+# open http://localhost:5173
+```
+
+## Repository layout
+
+```
+spec/        Language-neutral protocol + JSON schemas + test vectors (single source of truth)
+packages/    @argus-captcha/core (crypto), @argus-captcha/cli (keygen)
+server/      @argus-captcha/server (Fastify standalone service + embeddable plugin)
+sdks/        web / android / ios frontends
+backends/    node php java go rust cpp zig python ruby — offline verify SDKs
+demo/        runnable web demo + docker compose
+docs/        integration and operations guides
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

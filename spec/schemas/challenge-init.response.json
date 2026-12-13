@@ -1,0 +1,16 @@
+{
+  "$id": "https://argus-captcha.dev/schemas/challenge-init.response.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "challenge/init response",
+  "type": "object",
+  "required": ["ok", "type", "ticket", "expiresAt", "mode", "payload", "requestId"],
+  "properties": {
+    "ok": { "const": true },
+    "type": { "enum": ["pow", "slider", "image", "behavior"] },
+    "ticket": { "type": "string", "pattern": "^argus\\.ch\\.v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$" },
+    "expiresAt": { "type": "integer" },
+    "mode": { "enum": ["s", "c"] },
+    "payload": { "type": "object" },
+    "requestId": { "type": "string" }
+  }
+}

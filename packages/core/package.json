@@ -1,0 +1,30 @@
+{
+  "name": "@argus-captcha/core",
+  "version": "0.1.0",
+  "description": "Argus CAPTCHA core: token signing/verification, encrypted challenge tickets, PoW, scoring. Node + browser.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "gen:vectors": "node scripts/gen-token-vector.mjs > ../../spec/vectors/token-v1.json && node scripts/gen-pow-ticket-vectors.mjs"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^1.0.0",
+    "@noble/hashes": "^1.7.0"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

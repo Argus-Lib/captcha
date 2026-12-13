@@ -1,0 +1,20 @@
+{
+  "$id": "https://argus-captcha.dev/schemas/challenge-init.request.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "challenge/init request",
+  "type": "object",
+  "required": ["sitekey"],
+  "additionalProperties": false,
+  "properties": {
+    "sitekey": { "type": "string", "pattern": "^ark_(live|test)_[A-Za-z0-9_]+$" },
+    "type": { "enum": ["auto", "pow", "slider", "image", "behavior"], "default": "auto" },
+    "variant": { "enum": ["grid", "text"] },
+    "cdata": { "type": "string", "maxLength": 1024 },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "id": { "type": "string", "pattern": "^c_[A-Za-z0-9]+$" } }
+    },
+    "riskHint": { "type": "integer", "minimum": 0, "maximum": 100 }
+  }
+}

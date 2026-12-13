@@ -1,0 +1,20 @@
+# Root config (private)
+node_modules/
+dist/
+build/
+target/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+*.tsbuildinfo
+pnpm-lock.yaml.bak
+demo/docker/data/
+.zig-cache/
+zig-out/
+vendor/        # C++ vendored json kept via !exception below
+!backends/cpp/third_party/
+*.pem
+*.key

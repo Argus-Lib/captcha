@@ -1,0 +1,32 @@
+{
+  "$id": "https://argus-captcha.dev/schemas/challenge-answer.request.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "challenge/answer request",
+  "type": "object",
+  "required": ["sitekey", "ticket", "answer"],
+  "additionalProperties": false,
+  "properties": {
+    "sitekey": { "type": "string" },
+    "ticket": { "type": "string", "pattern": "^argus\\.ch\\.v1\\." },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "ua": { "type": "string", "maxLength": 512 },
+        "dpr": { "type": "number" }
+      }
+    },
+    "answer": { "type": "object" },
+    "trail": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "required": ["x", "y", "t"],
+        "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "t": { "type": "number" } }
+      }
+    },
+    "signals": { "type": "object" }
+  }
+}

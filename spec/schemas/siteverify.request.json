@@ -1,0 +1,16 @@
+{
+  "$id": "https://argus-captcha.dev/schemas/siteverify.request.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "siteverify request",
+  "type": "object",
+  "required": ["secret", "response"],
+  "additionalProperties": false,
+  "properties": {
+    "secret": { "type": "string", "pattern": "^ars_(live|test)_" },
+    "response": { "type": "string", "pattern": "^argus\\.v1\\." },
+    "sitekey": { "type": "string" },
+    "cdata": { "type": "string" },
+    "clientId": { "type": "string" },
+    "remoteip": { "type": "string" }
+  }
+}
