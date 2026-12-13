@@ -53,8 +53,26 @@ export function startWidget(): void {
   let hostConfig: WidgetConfig = config;
   let collector = new SignalCollector();
 
-  const report = (msg: WidgetMessage) => window.parent?.postMessage(msg, parentOrigin);
+  // Delivery channel: iframe (postMessage) by default; native bridge when the
+  // widget is embedded in an Android/iOS WKWebView (?embed=webview&bridge=...).
+  const bridge = getNativeBridge();
+  const report = (msg: WidgetMessage) => {
+    if (bridge) {
+      // Native bridges only care about flat result/error payloads.
+      if (msg.type === "argus:result") {
+        bridge.call(
+          "onResult",
+          JSON.stringify({ token: msg.payload.token, expiresAt: msg.payload.expiresAt, challenge: msg.payload.challenge, risk: msg.payload.risk }),
+        );
+      } else if (msg.type === "argus:error") {
+        bridge.call("onError", JSON.stringify({ code: msg.payload.code, message: msg.payload.message }));
+      }
+      return;
+    }
+    window.parent?.postMessage(msg, parentOrigin);
+  };
   const setHeight = () => {
+    if (bridge) return; // native hosts size the WebView themselves
     const h = root.scrollHeight || root.getBoundingClientRect().height || 74;
     report({ source: "argus-widget", version: PROTOCOL_VERSION, type: "argus:resize", payload: { height: h } });
   };
@@ -230,6 +248,39 @@ export function startWidget(): void {
   renderCheckbox("idle", beginVerification);
   report({ source: "argus-widget", version: PROTOCOL_VERSION, type: "argus:ready", payload: { version: PROTOCOL_VERSION } });
   setHeight();
+}
+
+interface NativeBridge {
+  call(method: "onResult" | "onError", payload: string): void;
+}
+
+/**
+ * Detect a native WebView bridge injected by the Android/iOS SDK. The widget is
+ * loaded with ?embed=webview&bridge=android|ios.
+ */
+function getNativeBridge(): NativeBridge | null {
+  const params = new URLSearchParams(location.search);
+  if (params.get("embed") !== "webview") return null;
+  const which = params.get("bridge");
+  const w = window as unknown as {
+    ArgusBridge?: { onResult: (s: string) => void; onError: (s: string) => void };
+    webkit?: { messageHandlers?: { argusBridge?: { postMessage: (m: unknown) => void } } };
+  };
+  if (which === "android" && w.ArgusBridge) {
+    return {
+      call: (m, p) => (m === "onResult" ? w.ArgusBridge?.onResult(p) : w.ArgusBridge?.onError(p)),
+    };
+  }
+  const handler = w.webkit?.messageHandlers?.argusBridge;
+  if (which === "ios" && handler) {
+    return {
+      call: (m, p) => {
+        const body = JSON.parse(p) as Record<string, unknown>;
+        handler.postMessage({ type: m === "onResult" ? "argus:result" : "argus:error", ...body });
+      },
+    };
+  }
+  return null;
 }
 
 function applyTheme(theme: string): void {
