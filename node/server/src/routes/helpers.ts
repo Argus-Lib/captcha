@@ -1,6 +1,7 @@
 import {
   ArgusError,
   b64urlEncode,
+  newTelemetryKeypair,
   randomBytesN,
   sealAsset,
   sealTicket,
@@ -116,6 +117,11 @@ export function buildChallenge(
   const handler = REGISTRY[type];
   const result = handler.init(initCtx);
 
+  // Per-challenge ephemeral ECDH keypair for encrypted telemetry: the private
+  // key is sealed inside the ticket (client can't read it), the public key goes
+  // to the client so it can ECIES-encrypt its trail+signals+fingerprint.
+  const { privHex, pubB64 } = newTelemetryKeypair();
+
   const ticket: ChallengeTicket = {
     v: 1,
     sk: sitekey,
@@ -127,16 +133,20 @@ export function buildChallenge(
     attempts: 0,
     ans: result.ans,
     seed,
+    tk: privHex,
   };
   const sealed = sealTicket(ctx.keys.masterKey, ticket);
 
   // Build asset URLs (asset token carries only the seed, never the answer).
   const payload = { ...result.payload };
+  // Hand the client the telemetry public key + the format it must produce.
+  payload.telemetry = { pub: pubB64, enc: "ecies-p256" };
   if (result.assetSeeds && result.assetSeeds.length > 0) {
     const [first, second] = result.assetSeeds;
     if (type === "slider") {
       const bg = sealAsset(ctx.keys.masterKey, { v: 1, sk: sitekey, ch: type, seed: first as string, w: Number(payload.width), h: Number(payload.height), variant: "bg", exp: now + ttl });
-      const piece = sealAsset(ctx.keys.masterKey, { v: 1, sk: sitekey, ch: type, seed: second as string, w: Number(payload.pieceSize ?? 48) + 8, h: Number(payload.pieceSize ?? 48) + 8, variant: "piece", exp: now + ttl });
+      const dim = Number(payload.pieceDim ?? (Number(payload.pieceSize ?? 52) + 2 * Number(payload.piecePad ?? 11)));
+      const piece = sealAsset(ctx.keys.masterKey, { v: 1, sk: sitekey, ch: type, seed: second as string, w: dim, h: dim, variant: "piece", exp: now + ttl });
       payload.backgroundUrl = `${ctx.opts.publicUrl}/v1/asset/${bg}.png`;
       payload.pieceUrl = `${ctx.opts.publicUrl}/v1/asset/${piece}.png`;
     } else {

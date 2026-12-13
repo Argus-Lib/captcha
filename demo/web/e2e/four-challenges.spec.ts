@@ -28,23 +28,44 @@ async function solveViaHook(ticket: string, type: string) {
 async function driveChallenge(page: Page, frame: FrameLocator, type: string, init: InitPayload): Promise<string> {
   const solved = await solveViaHook(init.ticket, type);
   if (type === "slider") {
+    // Free-2D drag: grab the piece BODY centre, move so the body lands at
+    // (targetX,targetY), then hold briefly (dwell) before releasing.
     const bg = await frame.locator(".argus-slider-bg").boundingBox();
-    const handle = await frame.locator(".argus-slider-handle").boundingBox();
-    if (!bg || !handle) throw new Error("slider not visible");
+    const piece = await frame.locator(".argus-slider-piece").boundingBox();
+    if (!bg || !piece) throw new Error("slider not visible");
     const scale = bg.width / Number(init.payload.width);
-    const startX = handle.x + handle.width / 2;
-    const y = handle.y + handle.height / 2;
-    const targetX = startX + (Number(solved.answer.x) - 4) * scale;
-    await page.mouse.move(startX, y);
+    const pad = Number((init.payload as { piecePad?: number }).piecePad ?? 0) * scale;
+    const bodySize = Number((init.payload as { pieceSize?: number }).pieceSize ?? 52) * scale;
+    // body top-left in screen = piece.x + pad; grab body centre
+    const startX = piece.x + pad + bodySize / 2;
+    const startY = piece.y + pad + bodySize / 2;
+    // target: body top-left at (targetX,targetY) → centre at + bodySize/2
+    const tx = bg.x + Number(solved.answer.x) * scale + bodySize / 2;
+    const ty = bg.y + Number(solved.answer.y) * scale + bodySize / 2;
+    await page.mouse.move(startX, startY);
     await page.mouse.down();
-    for (let x = startX; x <= targetX; x += 3) {
-      await page.mouse.move(x, y + Math.sin(x) * 1.5);
-      await page.waitForTimeout(20);
+    const steps = 24;
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      await page.mouse.move(
+        startX + (tx - startX) * f + Math.sin(i) * 1.5,
+        startY + (ty - startY) * f + Math.cos(i) * 1.5,
+      );
+      await page.waitForTimeout(18);
     }
+    await page.waitForTimeout(450); // dwell
     await page.mouse.up();
   } else if (type === "image" && solved.answer.text) {
     await frame.locator(".argus-input").fill(String(solved.answer.text));
     await frame.locator(".argus-btn").click();
+  } else if (type === "image" && solved.answer.cells) {
+    // Click each target CELL by index, then press Verify.
+    const cells = solved.answer.cells as number[];
+    for (const idx of cells) {
+      await frame.locator(".argus-grid-cell").nth(idx).click();
+      await page.waitForTimeout(80);
+    }
+    await frame.locator(".argus-actions .argus-btn").click();
   } else if (type === "image" && solved.answer.clicks) {
     const box = await frame.locator(".argus-image-img").boundingBox();
     if (!box) throw new Error("image not visible");

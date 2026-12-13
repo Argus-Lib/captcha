@@ -38,12 +38,24 @@ Server checks `|x - ans.x| <= ans.tol` (tolerance default 6 px, scaled by `dpr`)
 |---|---|---|
 | duration | 300–8000 ms | < 200 ms → reject |
 | sample count | ≥ 8 | < 5 → reject |
-| `dt` variance | > 0 | all-equal `dt` → reject |
-| direction reversals | 0–3 | > 8 → reject |
-| fitted-line residual | non-trivial | perfectly straight → suspicious |
-| start jitter | small ±1 px wobble | zero jitter → suspicious |
+| speed CV (moving segments) | > 0.08 | **< 0.08 → reject (constant-velocity)** |
+| timing CV (moving segments) | > 0.05 | **< 0.05 → reject (regular spacing)** |
+| path straightness residual | > 0.6 | **< 0.6 with 0 vertical reversals & ≥12 pts → reject (perfect line)** |
+| direction reversals | 0–3 | > 8 → suspicious |
+| start jitter | small wobble | zero jitter → suspicious |
+| dwell | rests ≥ dwellMinMs at target | release instantly → reject |
 
-Hard failures short-circuit to `ARGUS_RISK_TOO_HIGH` with `next: pow`. A weighted score ≥ 60 passes; below escalates. See [`behavior.md`](behavior.md) for the shared scorer.
+**Decisive hard rejects** (bypass scoring entirely): a scripted drag that correctly
+*locates* the gap but drives the piece with **constant velocity** (speed CV≈0), a
+**perfectly straight** path with no vertical wobble, or **perfectly regular** event
+spacing is rejected regardless of its other scores. Speed/timing CV are computed
+over **moving segments only** (stationary dwell samples excluded) so a human's
+settle-before-release doesn't mask a machine's uniform motion.
+
+The dwell requirement (the piece must rest at the target for `dwellMinMs`,
+200–400 ms) also defeats scripts that teleport-and-instantly-release. A failure
+short-circuits to `ARGUS_RISK_TOO_HIGH` with `next: pow`. A weighted score ≥ 70
+passes; below escalates. See [`behavior.md`](behavior.md) for the shared scorer.
 
 ## Security argument (public source)
 

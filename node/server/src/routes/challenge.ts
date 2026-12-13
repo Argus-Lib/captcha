@@ -1,4 +1,4 @@
-import { ArgusError, openTicket, type ChallengeTicket, type ChallengeType } from "@argus-lib/captcha-core";
+import { ArgusError, openTicket, openTelemetry, type ChallengeTicket, type ChallengeType } from "@argus-lib/captcha-core";
 import { REGISTRY } from "../challenges/registry.js";
 import type { ArgusContext } from "../app.js";
 import type { SiteConfig } from "../types.js";
@@ -123,12 +123,30 @@ export function challengeRoutes(app: import("fastify").FastifyInstance, ctx: Arg
           throw new ArgusError("ARGUS_CHALLENGE_INVALID", 400, false, "ticket already used");
         }
 
+        // Decrypt the encrypted telemetry bundle (ECIES) if present. The bundle
+        // carries trail + signals + fingerprint. Falls back to plaintext
+        // trail/signals for test mode / legacy clients.
+        let trail = Array.isArray(body.trail)
+          ? (body.trail as Array<{ x: number; y: number; t: number }>)
+          : undefined;
+        let signals = (body.signals ?? {}) as Record<string, unknown>;
+        let fingerprint: Record<string, unknown> | undefined;
+        if (typeof body.telemetry === "string" && ticket.tk) {
+          try {
+            const bundle = openTelemetry(ticket.tk, body.telemetry);
+            if (Array.isArray(bundle.trail)) trail = bundle.trail;
+            if (bundle.signals) signals = bundle.signals as Record<string, unknown>;
+            if (bundle.fingerprint) fingerprint = bundle.fingerprint as Record<string, unknown>;
+          } catch {
+            throw new ArgusError("ARGUS_ANSWER_FORMAT", 400, false, "telemetry invalid");
+          }
+        }
+
         const result = REGISTRY[ticket.ch].verify(ticket, {
           answer: (body.answer ?? {}) as Record<string, unknown>,
-          trail: Array.isArray(body.trail)
-            ? (body.trail as Array<{ x: number; y: number; t: number }>)
-            : undefined,
-          signals: (body.signals ?? {}) as Record<string, unknown>,
+          trail,
+          signals,
+          fingerprint,
           client: (body.client ?? {}) as { id?: string; ua?: string; dpr?: number },
         });
 

@@ -6,3 +6,4 @@ export * from "./ticket.js";
 export * from "./pow.js";
 export * from "./scoring/trail.js";
 export * from "./scoring/behavior.js";
+export * from "./telemetry.js";

@@ -23,24 +23,28 @@ export function testRoutes(app: import("fastify").FastifyInstance, ctx: ArgusCon
           return reply.send({ type: t, answer: { nonce }, trail: humanTrail(), signals: humanSignals() });
         }
         if (t === "slider") {
-          return reply.send({ type: t, answer: { x: ans.x }, trail: humanTrail(), signals: humanSignals() });
+          const tx = Number(ans.x);
+          const ty = Number(ans.y);
+          const dwell = Number(ans.dwellMinMs ?? 0);
+          return reply.send({ type: t, answer: { x: tx, y: ty }, trail: sliderTrail(tx, ty, dwell), signals: humanSignals() });
         }
         if (t === "image" && ans.text) {
           return reply.send({ type: t, answer: { text: ans.text }, trail: humanTrail(), signals: humanSignals() });
         }
         if (t === "image") {
-          // grid: convert target cells to click coordinates (center of each cell)
+          // grid: return the target cell indices (preferred) and pixel clicks.
           const rows = Number(ans.rows);
           const cols = Number(ans.cols);
           const width = Number(ans.width);
           const cellW = width / cols;
           const cellH = width / rows;
-          const clicks = (ans.cells as number[]).map((idx) => {
+          const cellList = ans.cells as number[];
+          const clicks = cellList.map((idx) => {
             const r = Math.floor(idx / cols);
             const c = idx % cols;
             return { x: c * cellW + cellW / 2, y: r * cellH + cellH / 2, t: 100 };
           });
-          return reply.send({ type: t, answer: { clicks }, trail: humanTrail(), signals: humanSignals() });
+          return reply.send({ type: t, answer: { cells: cellList, clicks }, trail: humanTrail(), signals: humanSignals() });
         }
         if (t === "behavior") {
           return reply.send({ type: t, answer: {}, trail: humanTrail(), signals: humanSignals() });
@@ -55,11 +59,39 @@ export function testRoutes(app: import("fastify").FastifyInstance, ctx: ArgusCon
 
 /** A trail that passes the behavioral gate (for tests only). */
 export function humanTrail() {
-  return Array.from({ length: 24 }, (_, i) => ({
-    x: i * 5 + (i % 3),
-    y: Math.round(15 * Math.sin(i / 2)) + 80,
-    t: i * 45,
-  }));
+  // Genuinely human-like: ease-in/out speed, vertical wobble, timing jitter —
+  // passes the anti-automation hard rejects (not a smooth machine sine).
+  return Array.from({ length: 24 }, (_, i) => {
+    const f = i / 23;
+    const ease = f * f * (3 - 2 * f);
+    return {
+      x: Math.round(140 * ease + Math.sin(i * 1.7) * 2),
+      y: Math.round(60 * ease + Math.cos(i * 2.3) * 3),
+      t: Math.round(i * 45 + Math.sin(i) * 12),
+    };
+  });
+}
+
+/**
+ * A 2D drag trail that ends AT the target (tx,ty) and rests there for `dwell`
+ * ms before release — satisfies the slider's position + dwell + gesture checks.
+ */
+export function sliderTrail(tx: number, ty: number, dwell: number) {
+  const startX = 8;
+  const startY = ty > 85 ? 8 : 120; // start away from the gap
+  const steps = 20;
+  const pts: { x: number; y: number; t: number }[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const x = Math.round(startX + (tx - startX) * f + Math.sin(i) * 1.5);
+    const y = Math.round(startY + (ty - startY) * f + Math.cos(i) * 1.5);
+    pts.push({ x, y, t: i * 45 });
+  }
+  // Rest at the target to satisfy dwellMinMs.
+  const lastT = pts[pts.length - 1]!.t;
+  const restUntil = lastT + Math.max(60, dwell + 40);
+  for (let t = lastT + 25; t <= restUntil; t += 30) pts.push({ x: tx, y: ty, t });
+  return pts;
 }
 
 export function humanSignals() {

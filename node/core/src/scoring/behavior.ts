@@ -46,6 +46,62 @@ function deviceCoherence(s: BehaviorSignals): number {
   return 10;
 }
 
+/**
+ * Self-hosted device-fingerprint consistency scoring. Each inconsistency
+ * contributes risk points (higher = more bot-like). This is the Argus analogue
+ * of a vendor device-fingerprint — computed by YOUR server from the (encrypted)
+ * fingerprint the client reports. Values are client-supplied and forgeable, so
+ * this is a cost-raiser / tell-detector, not proof of humanity.
+ *
+ * Returns { risk: 0..100, reasons: string[] }.
+ */
+export function fingerprintRisk(fp: Record<string, unknown> | undefined): { risk: number; reasons: string[] } {
+  if (!fp) return { risk: 0, reasons: [] };
+  const reasons: string[] = [];
+  let risk = 0;
+  const str = (k: string) => (typeof fp[k] === "string" ? (fp[k] as string) : "");
+  const ua = str("ua");
+  const webgl = str("webgl").toLowerCase();
+  const platform = str("platform").toLowerCase();
+  const mobileUa = /Mobile|Android|iPhone|iPad/i.test(ua);
+
+  if (fp.webdriver === true) {
+    risk += 40;
+    reasons.push("fp_webdriver");
+  }
+  // Headless software renderers.
+  if (/swiftshader|llvmpipe|software|mesa offscreen/.test(webgl)) {
+    risk += 30;
+    reasons.push("fp_software_webgl");
+  }
+  if (webgl === "none") {
+    risk += 12;
+    reasons.push("fp_no_webgl");
+  }
+  // Environment contradictions.
+  if (mobileUa && platform && /win32|win64|macintel|linux x86/i.test(platform)) {
+    risk += 20;
+    reasons.push("fp_ua_platform_mismatch");
+  }
+  if (mobileUa && fp.touchSupport === false) {
+    risk += 20;
+    reasons.push("fp_mobile_no_touch");
+  }
+  if (typeof fp.hardwareConcurrency === "number" && fp.hardwareConcurrency === 0) {
+    risk += 10;
+    reasons.push("fp_no_cores");
+  }
+  if (Array.isArray(fp.languages) && fp.languages.length === 0) {
+    risk += 8;
+    reasons.push("fp_no_languages");
+  }
+  if (!ua) {
+    risk += 8;
+    reasons.push("fp_no_ua");
+  }
+  return { risk: Math.max(0, Math.min(100, risk)), reasons };
+}
+
 export class RuleBasedScorer implements BehaviorScorer {
   score(input: BehaviorInput): BehaviorScore {
     const reasons: string[] = [];

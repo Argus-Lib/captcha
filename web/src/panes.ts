@@ -1,5 +1,7 @@
 import { ArgusClient, clientId, type TrailPoint, type AnswerResponse } from "./client.js";
 import { SignalCollector, TrailSampler } from "./trail.js";
+import { collectFingerprint } from "./fingerprint.js";
+import { sealTelemetry } from "./telemetry.js";
 
 type Pane = (host: HTMLElement, ctx: PaneContext) => Promise<void>;
 
@@ -24,14 +26,29 @@ async function submit(
   answer: Record<string, unknown>,
   trail?: TrailPoint[],
 ): Promise<void> {
+  const signals = ctx.signals.collect();
+  const fingerprint = collectFingerprint();
+  // Encrypt trail + signals + fingerprint into an opaque ECIES bundle, using the
+  // per-challenge telemetry public key. Falls back to plaintext if the server
+  // didn't hand one (legacy / test mode).
+  const tele = (ctx.challenge.payload as { telemetry?: { pub?: string } }).telemetry;
+  let telemetry: string | undefined;
+  if (tele?.pub) {
+    try {
+      telemetry = sealTelemetry(tele.pub, { trail, signals, fingerprint, ts: Date.now() });
+    } catch {
+      telemetry = undefined;
+    }
+  }
   const res = await ctx.client.answer({
     sitekey: ctx.init.sitekey,
     type: ctx.challenge.type,
     ticket: ctx.challenge.ticket,
     answer,
+    telemetry,
     trail,
-    signals: ctx.signals.collect({ durationMs: trail && trail.length > 1 ? (trail[trail.length - 1] as TrailPoint).t : undefined }) as unknown as Record<string, unknown>,
-    client: { id: ctx.cid, ua: navigator.userAgent, dpr: window.devicePixelRatio },
+    signals: signals as unknown as Record<string, unknown>,
+    client: { id: ctx.cid },
     cdata: ctx.init.cdata,
   });
   await ctx.onAnswer(res);
@@ -57,60 +74,118 @@ const powPane: Pane = async (host, ctx) => {
   await submit(ctx, { nonce });
 };
 
-// ---------------- Slider pane ----------------
+// ---------------- Slider pane (free 2D jigsaw drag) ----------------
 
 const sliderPane: Pane = async (host, ctx) => {
-  const p = ctx.challenge.payload as { backgroundUrl: string; pieceUrl: string; width: number; height: number; pieceSize: number; pieceY: number };
+  const p = ctx.challenge.payload as {
+    backgroundUrl: string;
+    pieceUrl: string;
+    width: number;
+    height: number;
+    pieceSize: number;
+    piecePad: number;
+    pieceDim: number;
+    dwellMinMs: number;
+  };
   host.replaceChildren();
   const frame = el("div", { class: "argus-slider" });
   const bg = el("img", { src: p.backgroundUrl, width: String(p.width), height: String(p.height), draggable: "false", class: "argus-slider-bg" });
-  const piece = el("img", { src: p.pieceUrl, width: String(p.pieceSize + 8), height: String(p.pieceSize + 8), draggable: "false", class: "argus-slider-piece" });
-  const handle = el("div", { class: "argus-slider-handle" });
-  const track = el("div", { class: "argus-slider-track" });
-  frame.append(bg, piece, track);
-  track.appendChild(handle);
-  host.appendChild(frame);
+  const piece = el("img", {
+    src: p.pieceUrl,
+    width: String(p.pieceDim),
+    height: String(p.pieceDim),
+    draggable: "false",
+    class: "argus-slider-piece",
+  });
+  const hint = el("div", { class: "argus-slider-hint" }, "拖动拼图块到缺口");
+  frame.append(bg, piece);
+  host.append(frame, hint);
 
   const sampler = new TrailSampler();
+  // Trail is recorded in PIECE BODY coordinates (left/top), the same space as
+  // the server's answer (targetX/targetY) — NOT pointer screen coords, which are
+  // offset by the grab point. Build the trail manually so position + dwell
+  // checks see the piece's own coordinates.
+  const trail: TrailPoint[] = [];
+  let dragStartAt = 0;
+  // Piece body position (the piece image includes piecePad around the body).
+  // Start at the bottom-left; targetY is secret so we pick a fixed corner.
+  let left = 8;
+  let top = 8;
   let dragging = false;
-  let startX = 0;
-  let offset = 0;
+  let startPageX = 0;
+  let startPageY = 0;
+  let startLeft = 0;
+  let startTop = 0;
+
+  const place = () => {
+    // render the piece image so its BODY lands at (left,top): offset by -pad
+    piece.style.left = `${left - p.piecePad}px`;
+    piece.style.top = `${top - p.piecePad}px`;
+  };
+  place();
+  top = p.height - p.pieceSize - 8;
+  place();
+
+  const record = () => {
+    if (trail.length < 128) trail.push({ x: Math.round(left), y: Math.round(top), t: Math.round(performance.now() - dragStartAt) });
+  };
 
   const onDown = (e: PointerEvent) => {
     dragging = true;
-    startX = e.clientX;
-    sampler.reset();
-    sampler.start();
-    handle.setPointerCapture(e.pointerId);
+    startPageX = e.clientX;
+    startPageY = e.clientY;
+    startLeft = left;
+    startTop = top;
+    dragStartAt = performance.now();
+    trail.length = 0;
+    record();
+    piece.classList.add("dragging");
+    piece.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
   const onMove = (e: PointerEvent) => {
     if (!dragging) return;
     const rect = bg.getBoundingClientRect();
-    sampler.record(e.clientX, e.clientY, rect);
-    offset = Math.max(0, Math.min(p.width - p.pieceSize, e.clientX - startX));
-    piece.style.transform = `translateX(${offset}px)`;
+    const scale = p.width / rect.width;
+    const dx = (e.clientX - startPageX) * scale;
+    const dy = (e.clientY - startPageY) * scale;
+    const maxLeft = p.width - p.pieceSize;
+    const maxTop = p.height - p.pieceSize;
+    left = Math.max(0, Math.min(maxLeft, startLeft + dx));
+    top = Math.max(0, Math.min(maxTop, startTop + dy));
+    place();
+    record();
     e.preventDefault();
   };
   const onUp = async (e: PointerEvent) => {
     if (!dragging) return;
     dragging = false;
+    piece.classList.remove("dragging");
     try {
-      handle.releasePointerCapture(e.pointerId);
+      piece.releasePointerCapture(e.pointerId);
     } catch {
       /* noop */
     }
-    // convert visual offset to the image's coordinate space (track vs image width)
-    const rect = bg.getBoundingClientRect();
-    const scale = p.width / rect.width;
-    const answerX = Math.round(offset * scale);
-    await submit(ctx, { x: answerX }, sampler.points_());
+    const finalX = Math.round(left);
+    const finalY = Math.round(top);
+    // Dwell: while the pointer rests, no pointermove fires, so append a short
+    // stationary segment at the landing spot so the trail reflects the settle
+    // the server's dwell check expects (piece already at target → samples are).
+    if (p.dwellMinMs && trail.length > 0) {
+      const lastT = trail[trail.length - 1]!.t;
+      const n = 2;
+      for (let i = 1; i <= n; i++) {
+        trail.push({ x: finalX, y: finalY, t: Math.round(lastT + (p.dwellMinMs * i) / n) });
+      }
+    }
+    await submit(ctx, { x: finalX, y: finalY }, trail);
   };
 
-  handle.addEventListener("pointerdown", onDown);
-  handle.addEventListener("pointermove", onMove);
-  handle.addEventListener("pointerup", onUp);
-  handle.addEventListener("pointercancel", onUp);
+  piece.addEventListener("pointerdown", onDown);
+  piece.addEventListener("pointermove", onMove);
+  piece.addEventListener("pointerup", onUp);
+  piece.addEventListener("pointercancel", onUp);
 };
 
 // ---------------- Image pane (grid / text) ----------------
@@ -150,35 +225,42 @@ const imagePane: Pane = async (host, ctx) => {
     return;
   }
 
-  // grid: submit once the user has made `targetCount` clicks (the expected
-  // number). `maxClicks` is only a hard upper bound (a stray extra click is
-  // still tolerated server-side, but we auto-submit at the expected count).
-  const sampler = new TrailSampler();
+  // grid: click a CELL to toggle selection (whole cell highlighted), then press
+  // Verify. Submitting explicit cell indices avoids pixel→cell rounding errors
+  // at cell borders that plagued the old click-anywhere approach.
+  const rows = p.grid?.rows ?? 4;
+  const cols = p.grid?.cols ?? 4;
   const targetCount = p.targetCount ?? 3;
-  const maxClicks = p.maxClicks ?? targetCount + 1;
-  const clicks: Array<{ x: number; y: number; t: number }> = [];
-  const marks: HTMLElement[] = [];
-  let pendingSubmit = false;
+  const selected = new Set<number>();
 
-  const onImgClick = async (e: MouseEvent) => {
-    if (pendingSubmit || clicks.length >= maxClicks) return;
-    const rect = img.getBoundingClientRect();
-    const scaleX = p.width / rect.width;
-    const x = Math.round((e.clientX - rect.left) * scaleX);
-    const y = Math.round((e.clientY - rect.top) * scaleX);
-    sampler.record(e.clientX, e.clientY, rect);
-    clicks.push({ x, y, t: Math.round(performance.now()) });
-    const mark = el("div", { class: "argus-mark" });
-    mark.style.left = `${e.clientX - rect.left}px`;
-    mark.style.top = `${e.clientY - rect.top}px`;
-    wrap.appendChild(mark);
-    marks.push(mark);
-    if (clicks.length >= targetCount) {
-      pendingSubmit = true;
-      await submit(ctx, { clicks }, sampler.points_());
-    }
-  };
-  img.addEventListener("click", onImgClick);
+  // overlay grid of cells on top of the image
+  const gridLayer = el("div", { class: "argus-grid-layer" });
+  gridLayer.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  gridLayer.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  for (let i = 0; i < rows * cols; i++) {
+    const cell = el("button", { class: "argus-grid-cell", type: "button", "aria-label": `cell ${i + 1}` });
+    cell.addEventListener("click", () => {
+      if (selected.has(i)) selected.delete(i);
+      else if (selected.size < targetCount + 1) selected.add(i);
+      cell.classList.toggle("selected", selected.has(i));
+      submitBtn.textContent = `Verify · 已选 ${selected.size}`;
+    });
+    gridLayer.appendChild(cell);
+  }
+  wrap.style.position = "relative";
+  wrap.appendChild(gridLayer);
+
+  const actions = el("div", { class: "argus-actions" });
+  const submitBtn = el("button", { class: "argus-btn", type: "button" }, `Verify · 已选 0`);
+  actions.appendChild(submitBtn);
+  wrap.appendChild(actions);
+
+  submitBtn.addEventListener("click", async () => {
+    if (selected.size === 0) return;
+    submitBtn.disabled = true;
+    await submit(ctx, { cells: [...selected] });
+    submitBtn.disabled = false;
+  });
 };
 
 // ---------------- Behavior pane ----------------

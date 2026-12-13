@@ -1,5 +1,7 @@
 import { ArgusClient, clientId, type AnswerResponse, type AnswerSuccess, type TrailPoint } from "./client.js";
 import { SignalCollector, TrailSampler } from "./trail.js";
+import { collectFingerprint } from "./fingerprint.js";
+import { sealTelemetry } from "./telemetry.js";
 import { PANES } from "./panes.js";
 import { PROTOCOL_VERSION, isHostMessage, type WidgetMessage } from "./protocol.js";
 
@@ -191,18 +193,27 @@ export function startWidget(): void {
     }
 
     if (init.type === "behavior") {
-      // Invisible gate: submit the collected trail/signals.
+      // Invisible gate: submit the collected trail/signals, encrypted.
       const trail: TrailPoint[] = sampler.points_();
+      const signals = collector.collect();
+      const tele = (init.payload as { telemetry?: { pub?: string } }).telemetry;
+      let telemetry: string | undefined;
+      if (tele?.pub) {
+        try {
+          telemetry = sealTelemetry(tele.pub, { trail, signals, fingerprint: collectFingerprint(), ts: Date.now() });
+        } catch {
+          telemetry = undefined;
+        }
+      }
       const res = await client.answer({
         sitekey: hostConfig.sitekey,
         type: "behavior",
         ticket: init.ticket,
         answer: {},
+        telemetry,
         trail,
-        signals: collector.collect({
-          durationMs: trail.length > 0 ? (trail[trail.length - 1] as TrailPoint).t : undefined,
-        }) as unknown as Record<string, unknown>,
-        client: { id: cid, ua: navigator.userAgent, dpr: window.devicePixelRatio },
+        signals: signals as unknown as Record<string, unknown>,
+        client: { id: cid },
         cdata: hostConfig.cdata,
       });
       if (res.ok) {

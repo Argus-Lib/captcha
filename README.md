@@ -7,6 +7,15 @@ Argus (Greek: the hundred-eyed watchdog) is an **open, self-hostable, multi-plat
 - **Challenges**: invisible PoW, slider puzzle, image click / text, behavioral trail — with auto-escalation
 - **Modes**: stateless (offline `HMAC` token verify) + optional centralized (Redis, one-time tokens, risk scoring)
 
+## Encrypted telemetry + self-hosted device fingerprint
+
+The client encrypts its behavioural trail, signals, and device fingerprint into an
+opaque `telemetry` blob via **ECIES (P-256 ECDH -> AES-256-GCM)** -- the same idea
+as Tencent's `collect`/`eks`, but public-source and judged by *your* server. The
+per-challenge ephemeral private key is sealed inside the ticket; only the Argus
+service can decrypt. The self-hosted fingerprint (canvas/WebGL/audio/env
+consistency) is scored server-side. See [docs/encrypted-telemetry.md](docs/encrypted-telemetry.md).
+
 ## Why it is safe even though the code is public
 
 | Threat | Defense |

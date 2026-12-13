@@ -93,8 +93,19 @@ describe("pow", () => {
 
 describe("behavior scorer", () => {
   it("passes a human-like trail", () => {
-    const trail = Array.from({ length: 20 }, (_, i) => ({ x: i * 6 + (i % 3), y: Math.round(20 * Math.sin(i / 2)), t: i * 47 }));
+    // Genuinely human: non-uniform speed (ease-in/out), vertical wobble, and
+    // timing jitter — passes the anti-automation hard rejects.
+    const trail = Array.from({ length: 24 }, (_, i) => {
+      const f = i / 23;
+      const ease = f * f * (3 - 2 * f);
+      return {
+        x: Math.round(120 * ease + (Math.sin(i * 1.7) * 2)),
+        y: Math.round(60 * ease + Math.cos(i * 2.3) * 3),
+        t: Math.round(i * 45 + Math.sin(i) * 12),
+      };
+    });
     const r = defaultBehaviorScorer.score({ trail, signals: { firstInteractionMs: 900, visibilityChanges: 0, keyEvents: 2, ua: "Mozilla/5.0 Desktop", touchSupport: false, devicePixelRatio: 2 } });
+    expect(r.hardRejected).toBe(false);
     expect(r.score).toBeGreaterThanOrEqual(70);
     expect(decisionForScore(r.score)).toBe("pass");
   });
@@ -102,5 +113,34 @@ describe("behavior scorer", () => {
     const trail = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, t: i * 10 }));
     const r = new RuleBasedScorer().score({ trail, signals: {} });
     expect(r.hardRejected).toBe(true);
+  });
+});
+
+describe("anti-automation hard rejects", () => {
+  it("rejects a constant-velocity straight line (scripted drag)", () => {
+    const trail = Array.from({ length: 24 }, (_, i) => {
+      const f = i / 20;
+      return { x: Math.round(8 + 140 * f), y: Math.round(110 - 47 * f), t: i * 30 };
+    });
+    const r = defaultBehaviorScorer.score({ trail, signals: {} });
+    expect(r.hardRejected).toBe(true);
+  });
+
+  it("rejects a constant-velocity line even with a dwell tail", () => {
+    const t: { x: number; y: number; t: number }[] = [];
+    for (let k = 0; k <= 20; k++) { const f = k / 20; t.push({ x: Math.round(8 + 140 * f), y: Math.round(110 - 47 * f), t: k * 30 }); }
+    for (let k = 1; k <= 3; k++) t.push({ x: 148, y: 63, t: 600 + k * 80 });
+    const r = defaultBehaviorScorer.score({ trail: t, signals: {} });
+    expect(r.hardRejected).toBe(true);
+  });
+
+  it("accepts a jittered, variable-speed human drag", () => {
+    const trail = Array.from({ length: 24 }, (_, i) => {
+      const f = i / 23; const e = f * f * (3 - 2 * f);
+      return { x: Math.round(8 + 140 * e + Math.sin(i * 1.7) * 2), y: Math.round(110 - 47 * e + Math.cos(i * 2.3) * 3), t: Math.round(i * 45 + Math.sin(i) * 12) };
+    });
+    const r = defaultBehaviorScorer.score({ trail, signals: { firstInteractionMs: 800, visibilityChanges: 0, keyEvents: 2, ua: "Mozilla/5.0 Desktop", touchSupport: false, devicePixelRatio: 2 } });
+    expect(r.hardRejected).toBe(false);
+    expect(r.score).toBeGreaterThanOrEqual(70);
   });
 });

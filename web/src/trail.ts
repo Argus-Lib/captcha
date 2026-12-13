@@ -44,11 +44,8 @@ export class TrailSampler {
 
 export interface Signals {
   visibilityChanges: number;
-  focusEvents: number;
   keyEvents: number;
-  durationMs: number;
   firstInteractionMs: number;
-  pointerType: string;
   devicePixelRatio: number;
   touchSupport: boolean;
   ua: string;
@@ -97,15 +94,18 @@ export class SignalCollector {
     this.markFirst();
   };
 
-  collect(extra?: { durationMs?: number }): Signals {
+  /**
+   * Coarse signals the server's scorer actually uses. We send only what matters:
+   * visibilityChanges, keyEvents, firstInteractionMs (timing) + device coherence
+   * (ua/touchSupport/devicePixelRatio). Duration comes from the trail server-side,
+   * and pointerType/focusEvents aren't scored — omitted to keep the payload lean.
+   */
+  collect(): Signals {
     if (this.firstMark === 0) this.firstInteractionMs = 999999;
     return {
       visibilityChanges: this.visibilityChanges,
-      focusEvents: this.focusEvents,
       keyEvents: this.keyEvents,
-      durationMs: extra?.durationMs ?? Math.round(performance.now() - this.mountedAt),
       firstInteractionMs: this.firstInteractionMs,
-      pointerType: this.pointerType,
       devicePixelRatio: window.devicePixelRatio || 1,
       touchSupport: "ontouchstart" in window || navigator.maxTouchPoints > 0,
       ua: navigator.userAgent,

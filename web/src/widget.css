@@ -68,29 +68,69 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
   background: var(--argus-bg);
   font-size: 14px;
 }
-.argus-slider { position: relative; width: 100%; max-width: 320px; user-select: none; touch-action: none; }
-.argus-slider-bg { display: block; width: 100%; border-radius: 6px; }
+.argus-slider {
+  position: relative;
+  width: 340px;
+  max-width: 100%;
+  user-select: none;
+  touch-action: none;
+  margin: 0 auto;
+}
+.argus-slider-bg {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
 .argus-slider-piece {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  will-change: left, top;
+  transition: filter 0.15s;
+}
+.argus-slider-piece.dragging {
+  cursor: grabbing;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
+}
+.argus-slider-hint {
+  text-align: center;
+  font-size: 13px;
+  color: var(--argus-muted);
+  margin-top: 8px;
+}
+.argus-image { display: flex; flex-direction: column; gap: 8px; align-items: center; position: relative; }
+.argus-image-img { display: block; width: 100%; max-width: 300px; border-radius: 6px; }
+.argus-grid-layer {
   position: absolute;
   top: 0;
   left: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  box-sizing: border-box;
 }
-.argus-slider-handle::before { content: "⇨"; font-size: 18px; }
-.argus-slider-handle {
-  width: 40px; height: 40px; border-radius: 8px;
-  background: var(--argus-accent); color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  cursor: grab; touch-action: none;
+.argus-grid-cell {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.12s, box-shadow 0.12s;
 }
-.argus-slider-track {
-  margin-top: 8px; height: 40px; border-radius: 8px;
-  background: color-mix(in srgb, var(--argus-border) 40%, transparent);
-  display: flex; align-items: center;
+.argus-grid-cell:hover { background: rgba(37, 99, 235, 0.12); }
+.argus-grid-cell.selected {
+  background: rgba(37, 99, 235, 0.28);
+  box-shadow: inset 0 0 0 2px var(--argus-accent);
 }
-.argus-image { display: flex; flex-direction: column; gap: 8px; align-items: center; position: relative; }
-.argus-image-img { display: block; width: 100%; max-width: 300px; border-radius: 6px; cursor: crosshair; }
+.argus-actions { display: flex; justify-content: center; width: 100%; margin-top: 4px; }
 .argus-mark {
   position: absolute; width: 18px; height: 18px; border-radius: 50%;
   border: 3px solid var(--argus-accent); transform: translate(-50%, -50%); pointer-events: none;

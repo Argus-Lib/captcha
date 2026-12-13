@@ -116,7 +116,8 @@ describe("full challenge flow", () => {
   it("slider: wrong offset fails", async () => {
     const { body } = await init("slider");
     const s = await solve(body.ticket);
-    const { body: ansBody } = await answer(body.ticket, "slider", { x: (s.answer.x as number) + 200 }, s.trail, s.signals);
+    const wrong = { x: (s.answer.x as number) + 200, y: s.answer.y as number };
+    const { body: ansBody } = await answer(body.ticket, "slider", wrong, s.trail, s.signals);
     expect(ansBody.ok).toBe(false);
     expect(ansBody.error.code).toBe("ARGUS_ANSWER_INCORRECT");
   });

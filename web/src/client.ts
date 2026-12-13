@@ -84,14 +84,18 @@ export class ArgusClient {
     signals?: Record<string, unknown>;
     client?: ClientInfo;
     cdata?: string;
+    /** ECIES-encrypted telemetry bundle (opaque "argus.tm.v1..." string). */
+    telemetry?: string;
   }): Promise<AnswerResponse> {
     return this.post<AnswerResponse>("/v1/challenge/answer", {
       sitekey: args.sitekey,
       type: args.type,
       ticket: args.ticket,
       answer: args.answer,
-      trail: args.trail,
-      signals: args.signals,
+      // Prefer encrypted telemetry; trail/signals fallback only when absent.
+      telemetry: args.telemetry,
+      trail: args.telemetry ? undefined : args.trail,
+      signals: args.telemetry ? undefined : args.signals,
       client: args.client,
       cdata: args.cdata,
     });
