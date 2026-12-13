@@ -30,18 +30,27 @@ make demo          # docker compose up: argus-server + redis + demo site
 
 ## Repository layout
 
-```
-spec/        Language-neutral protocol + JSON schemas + test vectors (single source of truth)
-node/        core (crypto) · cli (keygen) · server (Fastify) · backend (Node verifier)
-web/         iframe widget + <argus-captcha> host SDK (reused by mobile WebViews)
-android/     Kotlin WebView shell   ios/  Swift WKWebView shell
-python/ ruby/ go/ rust/ php/ cpp/ java/ zig/   offline verify SDKs (one dir per language)
-demo/        runnable web demo + docker compose
-docs/        integration and operations guides
-```
+Every directory below is a self-contained part of the toolkit. The `npm package`
+column tells you what to install; the `dir` column is where the source lives.
 
-Each language is an isolated directory; all share `spec/vectors` so a token signed by
-the service verifies identically everywhere (`make conformance`).
+| Directory | What it is | npm package | Install |
+|---|---|---|---|
+| `spec/` | Language-neutral protocol, JSON schemas, conformance vectors | — | — |
+| `node/core/` | Crypto & token engine: sign/verify tokens, AES-GCM tickets, PoW, scoring | `@argus-lib/captcha-core` | `npm i @argus-lib/captcha-core` |
+| `node/server/` | The Argus verification **service** (Fastify): issues tokens, judges challenges | `@argus-lib/captcha-server` | `npm i @argus-lib/captcha-server` |
+| `node/cli/` | `argus-captcha` command to generate keys / verify config | `@argus-lib/captcha-cli` | `npx @argus-lib/captcha-cli keygen` |
+| `web/` | Browser widget — `<argus-captcha>` element + iframe (also used by mobile WebViews) | `@argus-lib/captcha-web` | `npm i @argus-lib/captcha-web` |
+| `android/` | Kotlin WebView shell for Android apps | (Maven/SPM, not npm) | — |
+| `ios/` | Swift WKWebView shell for iOS apps | (SPM, not npm) | — |
+| `python/ ruby/ go/ rust/ php/ cpp/ java/ zig/` | **Offline token verifiers** — verify a token on your backend with only the site secret, one isolated directory per language | — | copy / package per language |
+| `demo/` | Runnable demo: a protected form + a site backend that verifies offline | `@argus-lib/demo-web` (private) | `make demo` |
+| `docs/` | Integration, self-hosting, key-management, threat model | — | — |
+
+**How the pieces fit:** `web/` (browser) talks to `node/server/` (the service), which
+uses `node/core/` to mint tokens. Your backend then verifies the token **offline**
+with any `python/ ruby/ go/ rust/ php/ cpp/ java/ zig/` port — no call back to the
+service. All ports share `spec/vectors`, so a token verifies identically everywhere
+(`make conformance`).
 
 ## License
 

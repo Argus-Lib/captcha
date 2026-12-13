@@ -1,4 +1,4 @@
-import { deriveAssetKey, deriveClientBindKey, deriveTicketKey } from "@argus-lib/core";
+import { deriveAssetKey, deriveClientBindKey, deriveTicketKey } from "@argus-lib/captcha-core";
 import type { ArgusOptions, SiteConfig } from "./types.js";
 
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;

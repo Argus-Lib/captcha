@@ -1,4 +1,4 @@
-import { openTicket, type ChallengeType } from "@argus-lib/core";
+import { openTicket, type ChallengeType } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
 import { getSite } from "./helpers.js";
 
@@ -18,7 +18,7 @@ export function testRoutes(app: import("fastify").FastifyInstance, ctx: ArgusCon
         const ans = ticket.ans as Record<string, unknown>;
         // Build the answer payload the widget would submit.
         if (t === "pow") {
-          const { solvePow } = await import("@argus-lib/core");
+          const { solvePow } = await import("@argus-lib/captcha-core");
           const nonce = solvePow(String(ans.challenge), Number(ans.difficultyBits));
           return reply.send({ type: t, answer: { nonce }, trail: humanTrail(), signals: humanSignals() });
         }

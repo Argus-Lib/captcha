@@ -1,4 +1,4 @@
-import { verifyToken } from "@argus-lib/core";
+import { verifyToken } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
 
 /** POST /v1/siteverify — HTTP wrapper around the same offline verifier. */

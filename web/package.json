@@ -1,5 +1,5 @@
 {
-  "name": "@argus-lib/web",
+  "name": "@argus-lib/captcha-web",
   "version": "0.1.0",
   "description": "Argus CAPTCHA Web SDK: iframe widget + <argus-captcha> custom element, reused by Android/iOS WebViews.",
   "type": "module",

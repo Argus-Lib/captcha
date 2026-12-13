@@ -1,5 +1,5 @@
 {
-  "name": "argus-captcha-monorepo",
+  "name": "@argus-lib/captcha-monorepo",
   "version": "0.0.0",
   "private": true,
   "description": "Argus — open, self-hostable, multi-language CAPTCHA toolkit. Security by design, not obscurity.",
@@ -9,12 +9,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm -r --filter ./node/core --filter ./node/server --filter ./web run build",
+    "build": "pnpm -r --filter @argus-lib/captcha-core --filter @argus-lib/captcha-server --filter @argus-lib/captcha-web run build",
     "test": "pnpm -r run test",
     "lint": "biome ci .",
     "format": "biome format --write .",
     "conformance": "make conformance",
-    "demo": "pnpm --filter @argus-captcha/demo-web dev"
+    "demo": "pnpm --filter @argus-lib/demo-web dev"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

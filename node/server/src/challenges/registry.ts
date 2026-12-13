@@ -9,7 +9,7 @@ import {
   timingSafeEqualStr,
   type ChallengeTicket,
   type ChallengeType,
-} from "@argus-lib/core";
+} from "@argus-lib/captcha-core";
 import { renderSlider } from "../render/slider-scene.js";
 import { renderGrid, renderText } from "../render/icon-grid-scene.js";
 import type { SiteConfig } from "../types.js";

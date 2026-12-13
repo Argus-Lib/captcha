@@ -1,4 +1,4 @@
-import { ArgusError, openTicket, type ChallengeTicket, type ChallengeType } from "@argus-lib/core";
+import { ArgusError, openTicket, type ChallengeTicket, type ChallengeType } from "@argus-lib/captcha-core";
 import { REGISTRY } from "../challenges/registry.js";
 import type { ArgusContext } from "../app.js";
 import type { SiteConfig } from "../types.js";

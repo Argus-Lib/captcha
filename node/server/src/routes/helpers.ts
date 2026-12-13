@@ -9,7 +9,7 @@ import {
   verifyToken,
   type ChallengeTicket,
   type ChallengeType,
-} from "@argus-lib/core";
+} from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
 import type { SiteConfig } from "../types.js";
 import { REGISTRY, type InitContext } from "../challenges/registry.js";

@@ -1,4 +1,4 @@
-import { ArgusError, openAsset } from "@argus-lib/core";
+import { ArgusError, openAsset } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
 import { renderSlider } from "../render/slider-scene.js";
 import { renderGrid, renderText } from "../render/icon-grid-scene.js";

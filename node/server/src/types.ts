@@ -1,4 +1,4 @@
-import type { ChallengeType } from "@argus-lib/core";
+import type { ChallengeType } from "@argus-lib/captcha-core";
 
 export interface SiteConfig {
   kid: string;
