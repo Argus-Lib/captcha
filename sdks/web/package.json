@@ -1,0 +1,22 @@
+{
+  "name": "@argus-captcha/web",
+  "version": "0.1.0",
+  "description": "Argus CAPTCHA Web SDK: iframe widget + <argus-captcha> custom element, reused by Android/iOS WebViews.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "./dist/argus.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly --outDir dist",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@noble/hashes": "^1.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

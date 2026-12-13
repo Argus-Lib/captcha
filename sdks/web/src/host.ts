@@ -1,0 +1,193 @@
+import {
+  PROTOCOL_VERSION,
+  isWidgetMessage,
+  type HostInitMessage,
+  type HostExecuteMessage,
+  type WidgetMessage,
+} from "./protocol.js";
+
+export interface ArgusOptions {
+  sitekey: string;
+  /** Argus service base URL, e.g. https://captcha.example.com */
+  endpoint: string;
+  cdata?: string;
+  challenge?: "auto" | "pow" | "slider" | "image" | "behavior";
+  theme?: "light" | "dark" | "auto";
+  language?: "en" | "zh";
+  /** Path of the widget page on the service. */
+  widgetPath?: string;
+  onSuccess?: (r: SuccessResult) => void;
+  onError?: (e: ErrorResult) => void;
+  onExpire?: () => void;
+}
+
+export interface SuccessResult {
+  token: string;
+  expiresAt: number;
+  challenge: string;
+  risk: number;
+}
+
+export interface ErrorResult {
+  code: string;
+  message: string;
+}
+
+type Pending = { resolve: (t: SuccessResult) => void; reject: (e: ErrorResult) => void };
+
+export class ArgusCaptcha {
+  private opts: Required<Pick<ArgusOptions, "widgetPath">> & ArgusOptions;
+  private iframe: HTMLIFrameElement | null = null;
+  private container: HTMLElement | null = null;
+  private ready = false;
+  private pending: Pending | null = null;
+  private origin: string;
+  private messageHandler: (ev: MessageEvent) => void;
+
+  constructor(options: ArgusOptions) {
+    if (!options.sitekey) throw new Error("Argus: sitekey is required");
+    if (!options.endpoint) throw new Error("Argus: endpoint is required");
+    this.opts = { widgetPath: "/v1/widget/widget.html", ...options };
+    this.origin = new URL(options.endpoint).origin;
+    this.messageHandler = this.onMessage.bind(this);
+    window.addEventListener("message", this.messageHandler);
+  }
+
+  get widgetUrl(): string {
+    const u = new URL(this.opts.widgetPath, this.opts.endpoint);
+    u.searchParams.set("sitekey", this.opts.sitekey);
+    u.searchParams.set("endpoint", this.opts.endpoint);
+    if (this.opts.theme) u.searchParams.set("theme", this.opts.theme);
+    if (this.opts.language) u.searchParams.set("lang", this.opts.language);
+    return u.toString();
+  }
+
+  /** Mount the widget (creates the iframe). */
+  mount(container: HTMLElement): void {
+    if (this.iframe) this.destroy();
+    this.container = container;
+    const iframe = document.createElement("iframe");
+    iframe.src = this.widgetUrl;
+    iframe.title = "Argus human verification";
+    // No allow-same-origin: the widget cannot touch the host origin.
+    iframe.setAttribute("sandbox", "allow-scripts allow-forms");
+    iframe.setAttribute("allow", "clipboard-write");
+    iframe.style.cssText = "width:100%;border:0;height:90px;transition:height .15s ease;";
+    container.appendChild(iframe);
+    this.iframe = iframe;
+  }
+
+  /** Execute the challenge; resolves with a token on success. */
+  execute(): Promise<SuccessResult> {
+    return new Promise((resolve, reject) => {
+      this.pending = { resolve, reject };
+      if (this.ready) this.postExecute();
+      // else: the ready handler will trigger execute once the widget says ready
+    });
+  }
+
+  reset(): void {
+    if (this.ready) this.postReset();
+  }
+
+  destroy(): void {
+    window.removeEventListener("message", this.messageHandler);
+    if (this.iframe?.parentElement) this.iframe.parentElement.removeChild(this.iframe);
+    this.iframe = null;
+    this.ready = false;
+    this.pending = null;
+  }
+
+  private postInit(): void {
+    const msg: HostInitMessage = {
+      source: "argus-host",
+      version: PROTOCOL_VERSION,
+      type: "argus:init",
+      payload: {
+        sitekey: this.opts.sitekey,
+        endpoint: this.opts.endpoint,
+        cdata: this.opts.cdata,
+        challenge: this.opts.challenge,
+        theme: this.opts.theme,
+        language: this.opts.language,
+      },
+    };
+    this.iframe?.contentWindow?.postMessage(msg, this.origin);
+  }
+
+  private postExecute(): void {
+    const msg: HostExecuteMessage = { source: "argus-host", version: PROTOCOL_VERSION, type: "argus:execute" };
+    this.iframe?.contentWindow?.postMessage(msg, this.origin);
+  }
+
+  private postReset(): void {
+    const msg: HostExecuteMessage = { source: "argus-host", version: PROTOCOL_VERSION, type: "argus:reset" };
+    this.iframe?.contentWindow?.postMessage(msg, this.origin);
+  }
+
+  private onMessage(ev: MessageEvent): void {
+    // Only accept messages from the widget iframe and the known origin.
+    if (ev.origin !== this.origin) return;
+    if (this.iframe && ev.source !== this.iframe.contentWindow) return;
+    if (!isWidgetMessage(ev.data)) return;
+    const msg = ev.data as WidgetMessage;
+    switch (msg.type) {
+      case "argus:ready":
+        this.ready = true;
+        this.postInit();
+        if (this.pending) this.postExecute();
+        break;
+      case "argus:resize":
+        if (this.iframe) this.iframe.style.height = `${Math.max(90, msg.payload.height)}px`;
+        break;
+      case "argus:result": {
+        this.opts.onSuccess?.(msg.payload);
+        this.pending?.resolve(msg.payload);
+        this.pending = null;
+        break;
+      }
+      case "argus:error": {
+        this.opts.onError?.(msg.payload);
+        this.pending?.reject(msg.payload);
+        this.pending = null;
+        break;
+      }
+    }
+  }
+}
+
+/** Register the <argus-captcha> custom element. */
+export function defineArgusElement(): void {
+  if (typeof customElements === "undefined" || customElements.get("argus-captcha")) return;
+  class ArgusElement extends HTMLElement {
+    private captcha: ArgusCaptcha | null = null;
+    static get observedAttributes() {
+      return ["sitekey", "endpoint", "cdata", "challenge", "theme", "language"];
+    }
+    connectedCallback() {
+      const sitekey = this.getAttribute("sitekey") ?? "";
+      const endpoint = this.getAttribute("endpoint") ?? "";
+      this.captcha = new ArgusCaptcha({
+        sitekey,
+        endpoint,
+        cdata: this.getAttribute("cdata") ?? undefined,
+        challenge: (this.getAttribute("challenge") as ArgusOptions["challenge"]) ?? "auto",
+        theme: (this.getAttribute("theme") as ArgusOptions["theme"]) ?? "auto",
+        language: (this.getAttribute("language") as ArgusOptions["language"]) ?? "en",
+        onSuccess: (r) => this.dispatchEvent(new CustomEvent("success", { detail: r })),
+        onError: (e) => this.dispatchEvent(new CustomEvent("error", { detail: e })),
+      });
+      this.captcha.mount(this);
+      // Reflect any prefilled hidden input
+      this.querySelector<HTMLInputElement>('input[name="argus-token"]')?.setAttribute("data-ready", "1");
+    }
+    disconnectedCallback() {
+      this.captcha?.destroy();
+    }
+    execute(): Promise<SuccessResult> {
+      if (!this.captcha) throw new Error("Argus: element not connected");
+      return this.captcha.execute();
+    }
+  }
+  customElements.define("argus-captcha", ArgusElement);
+}
