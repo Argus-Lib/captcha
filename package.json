@@ -1,5 +1,5 @@
 {
-  "name": "@argus-lib/captcha-monorepo",
+  "name": "@argus-lib/captcha",
   "version": "0.0.0",
   "private": true,
   "description": "Argus — open, self-hostable, multi-language CAPTCHA toolkit. Security by design, not obscurity.",
