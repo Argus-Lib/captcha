@@ -6,7 +6,7 @@ WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* tsconfig.base.json ./
 COPY node/core ./node/core
-COPY node/server ./node/server
+COPY captcha-server ./captcha-server
 COPY web ./web
 RUN pnpm install --frozen-lockfile=false
 RUN pnpm --filter @argus-lib/captcha-core build \
@@ -21,11 +21,11 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=build /app/node/core ./node/core
-COPY --from=build /app/node/server ./node/server
+COPY --from=build /app/captcha-server ./captcha-server
 # Widget files served at /v1/widget/*
 COPY --from=build /app/web/dist ./web/dist
 ENV ARGUS_WIDGET_DIR=/app/web/dist
-WORKDIR /app/node/server
+WORKDIR /app/captcha-server
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/v1/healthz || exit 1
 CMD ["node", "dist/main.js"]

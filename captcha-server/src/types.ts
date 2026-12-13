@@ -1,5 +1,29 @@
 import type { ChallengeType } from "@argus-lib/captcha-core";
 
+/** Which human-verification provider backs this site. */
+export type ProviderKind =
+  | "argus"
+  | "turnstile"
+  | "recaptcha"
+  | "tencent"
+  | "aliyun"
+  | "douyin"
+  | (string & {}); // third-party providers are extensible by name
+
+/**
+ * Per-provider credentials/options. Only the fields relevant to `provider` are
+ * used. The public siteKey/appId is exposed to the widget (it is public by
+ * design); secretKey stays on the server.
+ */
+export interface ProviderConfig {
+  /** Public key for the widget (Turnstile sitekey, reCAPTCHA site key, Tencent appId, …). */
+  siteKey?: string;
+  /** Server-side secret (Turnstile secret, reCAPTCHA secret key, Tencent appSecret, …). */
+  secretKey?: string;
+  /** Extra provider-specific options (e.g. reCAPTCHA minScore, Tencent verify host). */
+  options?: Record<string, unknown>;
+}
+
 export interface SiteConfig {
   kid: string;
   /** 32-byte base64url secret (ars_live_* / ars_test_*). */
@@ -18,6 +42,13 @@ export interface SiteConfig {
    *    (single-use). Mirrors reCAPTCHA/Geetest online validation.
    */
   tokenMode?: "signed" | "opaque";
+  /**
+   * Which provider backs this site. Default "argus" (self-hosted). For a
+   * third-party provider the unified /v1/verify gateway proxies to it.
+   */
+  provider?: ProviderKind;
+  /** Provider credentials (public siteKey + server secretKey). */
+  providerConfig?: ProviderConfig;
   allowedOrigins: string[];
   challenges: ChallengeType[];
   difficulty?: { powBits?: number; sliderTolerancePx?: number; imageTargets?: number };

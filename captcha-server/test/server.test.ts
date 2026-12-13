@@ -238,3 +238,61 @@ describe("opaque one-time token mode", () => {
     expect(v.json().success).toBe(false);
   });
 });
+
+describe("unified verify gateway", () => {
+  it("lists providers including argus + third-party", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/providers" });
+    const j = res.json();
+    expect(j.providers).toContain("argus");
+    expect(j.providers).toContain("turnstile");
+    expect(j.providers).toContain("recaptcha");
+  });
+
+  it("/v1/verify validates a native signed token", async () => {
+    const { body } = await init("pow");
+    const s = await solve(body.ticket);
+    const { body: ansBody } = await answer(body.ticket, "pow", s.answer, s.trail, s.signals);
+    const res = await app.inject({ method: "POST", url: "/v1/verify", payload: { sitekey: SITEKEY, token: ansBody.token, secret: SECRET } });
+    const j = res.json();
+    expect(j.success).toBe(true);
+    expect(j.provider).toBe("argus");
+    expect(j.challenge).toBe("pow");
+  });
+
+  it("/v1/verify rejects a wrong gateway secret", async () => {
+    const res = await app.inject({ method: "POST", url: "/v1/verify", payload: { sitekey: SITEKEY, token: "argus.v1.x.y", secret: "ars_wrong" } });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("/v1/providers/:sitekey reports self-hosted for argus", async () => {
+    const res = await app.inject({ method: "GET", url: `/v1/providers/${SITEKEY}` });
+    expect(res.json().provider).toBe("argus");
+    expect(res.json().selfHosted).toBe(true);
+  });
+});
+
+describe("unified verify gateway — third-party provider proxy", () => {
+  it("dispatches to a registered provider adapter (mock)", async () => {
+    const { registerProvider } = await import("../src/providers/index.js");
+    registerProvider({
+      name: "mocktp",
+      widget: () => ({ provider: "mocktp", siteKey: "pk", scriptUrl: "x", selfHosted: false }),
+      verify: async (token: string) => ({ success: token === "good", provider: "mocktp", risk: 10 }),
+    });
+    const mapp = await buildApp({
+      ...opts,
+      sites: { [SITEKEY]: { ...opts.sites[SITEKEY]!, provider: "mocktp", providerConfig: { siteKey: "pk", secretKey: "sk" } } },
+      testMode: true, logger: false,
+    });
+    await mapp.ready();
+    const ok = await mapp.inject({ method: "POST", url: "/v1/verify", payload: { sitekey: SITEKEY, token: "good", secret: SECRET } });
+    expect(ok.json().success).toBe(true);
+    expect(ok.json().provider).toBe("mocktp");
+    const bad = await mapp.inject({ method: "POST", url: "/v1/verify", payload: { sitekey: SITEKEY, token: "bad", secret: SECRET } });
+    expect(bad.json().success).toBe(false);
+    const prov = await mapp.inject({ method: "GET", url: `/v1/providers/${SITEKEY}` });
+    expect(prov.json().provider).toBe("mocktp");
+    expect(prov.json().selfHosted).toBe(false);
+    await mapp.close();
+  });
+});

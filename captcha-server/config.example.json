@@ -1,0 +1,45 @@
+{
+  "$schema": "https://argus-captcha.dev/schemas/argus.config.json",
+  "$comment": "Example config. Secrets MUST come from env via ${VAR} expansion — never hardcode. Set `provider` per site to switch verification backend (argus|turnstile|recaptcha|tencent|aliyun|douyin|<custom>).",
+  "masterKey": "${ARGUS_MASTER_KEY}",
+  "publicUrl": "${ARGUS_PUBLIC_URL}",
+  "mode": "auto",
+  "redisUrl": "${ARGUS_REDIS_URL}",
+  "powBits": 20,
+  "trustProxy": true,
+  "sites": {
+    "ark_live_demo": {
+      "kid": "k_2026_01",
+      "secret": "${ARGUS_SITE_DEMO_SECRET}",
+      "provider": "argus",
+      "ttlSec": 120,
+      "tokenTtlSec": 300,
+      "allowedOrigins": ["http://localhost:5173", "http://localhost:8080"],
+      "challenges": ["behavior", "pow", "slider", "image"],
+      "difficulty": { "powBits": 20, "sliderTolerancePx": 9, "imageTargets": 3 }
+    },
+    "ark_live_turnstile": {
+      "kid": "k_2026_01",
+      "secret": "${TURNSTILE_SITE_SECRET}",
+      "provider": "turnstile",
+      "providerConfig": {
+        "siteKey": "${TURNSTILE_SITE_KEY}",
+        "secretKey": "${TURNSTILE_SECRET_KEY}"
+      },
+      "allowedOrigins": ["https://shop.example.com"],
+      "challenges": ["behavior", "pow", "slider", "image"]
+    },
+    "ark_live_recaptcha": {
+      "kid": "k_2026_01",
+      "secret": "${RECAPTCHA_SITE_SECRET}",
+      "provider": "recaptcha",
+      "providerConfig": {
+        "siteKey": "${RECAPTCHA_SITE_KEY}",
+        "secretKey": "${RECAPTCHA_SECRET_KEY}",
+        "options": { "minScore": 0.5 }
+      },
+      "allowedOrigins": ["https://app.example.com"],
+      "challenges": ["behavior", "pow", "slider", "image"]
+    }
+  }
+}

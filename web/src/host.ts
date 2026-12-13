@@ -5,6 +5,7 @@ import {
   type HostExecuteMessage,
   type WidgetMessage,
 } from "./protocol.js";
+import { renderVendorWidget, type VendorHandle } from "./vendor.js";
 
 export interface ArgusOptions {
   sitekey: string;
@@ -44,6 +45,7 @@ export class ArgusCaptcha {
   private origin: string;
   private messageHandler: (ev: MessageEvent) => void;
   private lastToken: string | null = null;
+  private vendorHandle: VendorHandle | null = null;
 
   constructor(options: ArgusOptions) {
     if (!options.sitekey) throw new Error("Argus: sitekey is required");
@@ -77,10 +79,53 @@ export class ArgusCaptcha {
     return u.toString();
   }
 
-  /** Mount the widget (creates the iframe). */
+  /** Mount the widget. Resolves the site's provider first; renders our iframe
+   * (self-hosted Argus) OR a third-party vendor widget. */
   mount(container: HTMLElement): void {
     if (this.iframe) this.destroy();
     this.container = container;
+    // Query which provider backs this site, then render accordingly. Falls back to
+    // the self-hosted Argus iframe if the provider endpoint is unavailable.
+    void this.resolveProvider(container);
+  }
+
+  private async resolveProvider(container: HTMLElement): Promise<void> {
+    try {
+      const res = await fetch(new URL(`/v1/providers/${encodeURIComponent(this.opts.sitekey)}`, this.opts.endpoint));
+      const spec = (await res.json()) as {
+        provider: string;
+        selfHosted: boolean;
+        scriptUrl?: string;
+        siteKey?: string;
+        options?: Record<string, unknown>;
+      };
+      if (!spec.selfHosted && spec.provider && spec.provider !== "argus") {
+        // Third-party vendor widget.
+        this.vendorHandle = await renderVendorWidget(
+          container,
+          { provider: spec.provider, scriptUrl: spec.scriptUrl, siteKey: spec.siteKey, options: spec.options },
+          {
+            onSuccess: (token) => this.handleVendorToken(token, spec.provider),
+            onError: (message) => this.opts.onError?.({ code: "VENDOR_ERROR", message }),
+          },
+        );
+        return;
+      }
+    } catch {
+      // fall through to self-hosted
+    }
+    this.mountIframe(container);
+  }
+
+  private handleVendorToken(token: string, challenge: string): void {
+    this.lastToken = token;
+    const result: SuccessResult = { token, expiresAt: Date.now() / 1000 + 300, challenge, risk: 0 };
+    this.opts.onSuccess?.(result);
+    this.pending?.resolve(result);
+    this.pending = null;
+  }
+
+  private mountIframe(container: HTMLElement): void {
     const iframe = document.createElement("iframe");
     iframe.src = this.widgetUrl;
     iframe.title = "Argus human verification";
@@ -101,16 +146,19 @@ export class ArgusCaptcha {
     return new Promise((resolve, reject) => {
       this.pending = { resolve, reject };
       if (this.ready) this.postExecute();
-      // else: the ready handler will trigger execute once the widget says ready
+      // For vendor widgets, the vendor widget triggers onSuccess (no-op here).
     });
   }
 
   reset(): void {
+    this.vendorHandle?.reset();
     if (this.ready) this.postReset();
   }
 
   destroy(): void {
     window.removeEventListener("message", this.messageHandler);
+    this.vendorHandle?.destroy();
+    this.vendorHandle = null;
     if (this.iframe?.parentElement) this.iframe.parentElement.removeChild(this.iframe);
     this.iframe = null;
     this.ready = false;

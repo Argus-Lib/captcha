@@ -4,10 +4,16 @@ Argus (Greek: the hundred-eyed watchdog) is an **open, self-hostable, multi-plat
 
 > **New here? → [QUICKSTART.md](QUICKSTART.md)** (5 minutes).
 >
-> Argus is **three pieces**: deploy the **verification service** (one Docker
-> container), embed the **frontend SDK** (a `<div>` + 3 lines), and `import` the
-> **offline verify SDK** in your backend (Node/Java/Go/PHP/…). Your backend verifies
-> tokens **offline** with a shared `site_secret` — it never calls the service.
+> Argus is **three pieces**: deploy the **verification service** (`captcha-server/`,
+> one Docker container), embed the **frontend SDK** (a `<div>` + 3 lines), and
+> `import` the **verify SDK** in your backend (Node/Java/Go/PHP/…) or call the one
+> `/v1/verify` gateway. Your backend verifies tokens **offline** with a shared
+> `site_secret` — it never calls the service (unless you opt into the gateway).
+>
+> **Multi-provider:** one SDK + one verify endpoint across **Argus (self-hosted),
+> Cloudflare Turnstile, Google reCAPTCHA, Tencent, Aliyun, Douyin, and any custom
+> vendor** — switch per site via server-side config only. See
+> [docs/multi-provider.md](docs/multi-provider.md).
 
 - **Frontends**: Web (iframe widget), Android (Kotlin WebView), iOS (Swift WKWebView)
 - **Backends (offline token verification)**: Node, PHP, Java, Go, Rust, C++, Zig, Python, Ruby
@@ -53,8 +59,9 @@ column tells you what to install; the `dir` column is where the source lives.
 |---|---|---|---|
 | `spec/` | Language-neutral protocol, JSON schemas, conformance vectors | — | — |
 | `node/core/` | Crypto & token engine: sign/verify tokens, AES-GCM tickets, PoW, scoring | `@argus-lib/captcha-core` | `npm i @argus-lib/captcha-core` |
-| `node/server/` | The Argus verification **service** (Fastify): issues tokens, judges challenges | `@argus-lib/captcha-server` | `npm i @argus-lib/captcha-server` |
+| `captcha-server/` | The Argus verification **service** (Fastify): challenges, judges, signs tokens, **unified `/v1/verify` gateway** for all providers | `@argus-lib/captcha-server` | `npm i @argus-lib/captcha-server` |
 | `node/cli/` | `argus-captcha` command to generate keys / verify config | `@argus-lib/captcha-cli` | `npx @argus-lib/captcha-cli keygen` |
+| `node/verify/` | Business-backend verify **middleware** (header token + routes) | `@argus-lib/captcha-verify` | `npm i @argus-lib/captcha-verify` |
 | `web/` | Browser widget — `<argus-captcha>` element + iframe (also used by mobile WebViews) | `@argus-lib/captcha-web` | `npm i @argus-lib/captcha-web` |
 | `android/` | Kotlin WebView shell for Android apps | (Maven/SPM, not npm) | — |
 | `ios/` | Swift WKWebView shell for iOS apps | (SPM, not npm) | — |
@@ -62,7 +69,7 @@ column tells you what to install; the `dir` column is where the source lives.
 | `demo/` | Runnable demo: a protected form + a site backend that verifies offline | `@argus-lib/demo-web` (private) | `make demo` |
 | `docs/` | Integration, self-hosting, key-management, threat model | — | — |
 
-**How the pieces fit:** `web/` (browser) talks to `node/server/` (the service), which
+**How the pieces fit:** `web/` (browser) talks to `captcha-server/` (the service), which
 uses `node/core/` to mint tokens. Your backend then verifies the token **offline**
 with any `python/ ruby/ go/ rust/ php/ cpp/ java/ zig/` port — no call back to the
 service. All ports share `spec/vectors`, so a token verifies identically everywhere
