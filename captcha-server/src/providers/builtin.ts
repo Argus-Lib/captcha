@@ -19,13 +19,13 @@ export const turnstile: Provider = {
   widget(cfg?: ProviderConfig): WidgetSpec {
     return {
       provider: "turnstile",
-      siteKey: cfg?.siteKey,
+      siteKey: cfg?.appId,
       scriptUrl: "https://challenges.cloudflare.com/turnstile/v0/api.js",
       selfHosted: false,
     };
   },
   async verify(token, cfg, ctx): Promise<ProviderResult> {
-    const secret = cfg?.secretKey ?? "";
+    const secret = cfg?.appSecret ?? "";
     const j = (await postForm("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       secret,
       response: token,
@@ -42,14 +42,14 @@ export const recaptcha: Provider = {
   widget(cfg?: ProviderConfig): WidgetSpec {
     return {
       provider: "recaptcha",
-      siteKey: cfg?.siteKey,
+      siteKey: cfg?.appId,
       scriptUrl: "https://www.google.com/recaptcha/api.js",
       selfHosted: false,
       options: cfg?.options,
     };
   },
   async verify(token, cfg, ctx): Promise<ProviderResult> {
-    const secret = cfg?.secretKey ?? "";
+    const secret = cfg?.appSecret ?? "";
     const j = (await postForm("https://www.google.com/recaptcha/api/siteverify", {
       secret,
       response: token,
@@ -78,7 +78,7 @@ export const tencent: Provider = {
   widget(cfg?: ProviderConfig): WidgetSpec {
     return {
       provider: "tencent",
-      siteKey: cfg?.siteKey, // Tencent AppId
+      siteKey: cfg?.appId, // Tencent AppId
       scriptUrl: "https://turing.captcha.qcloud.com/TCaptcha.js",
       selfHosted: false,
       options: cfg?.options,
@@ -88,8 +88,8 @@ export const tencent: Provider = {
     // token is expected to be "ticket:randstr" (the client concatenates them).
     const [ticket, randstr] = token.split(":");
     const o = cfg?.options ?? {};
-    const appId = cfg?.siteKey ?? (o.appId as string | undefined) ?? "";
-    const appSecretKey = (o.appSecretKey as string | undefined) ?? cfg?.secretKey ?? "";
+    const appId = cfg?.appId ?? (o.appId as string | undefined) ?? "";
+    const appSecretKey = (o.appSecretKey as string | undefined) ?? cfg?.appSecret ?? "";
     const secretId = (o.secretId as string | undefined) ?? "";
     const secretKey = (o.secretKey as string | undefined) ?? "";
     if (!ticket || !randstr || !appId || !appSecretKey) {
@@ -135,7 +135,7 @@ function stubProvider(name: string, scriptUrl: string): Provider {
   return {
     name,
     widget(cfg?: ProviderConfig): WidgetSpec {
-      return { provider: name, siteKey: cfg?.siteKey, scriptUrl, selfHosted: false, options: cfg?.options };
+      return { provider: name, siteKey: cfg?.appId, scriptUrl, selfHosted: false, options: cfg?.options };
     },
     async verify(): Promise<ProviderResult> {
       return {

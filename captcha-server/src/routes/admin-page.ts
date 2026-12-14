@@ -47,23 +47,29 @@ export function adminPageRoutes(app: FastifyInstance, ctx: ArgusContext) {
     </div>
     <div id="editor" class="card hidden">
       <b id="editorTitle">编辑站点</b>
+      <p id="createNote" class="muted hidden">Sitekey 与 Site Secret 将在<b>创建时由服务端自动生成</b>，创建后只显示一次 secret。</p>
       <div class="grid">
-        <div><label>Sitekey</label><input id="f_sitekey"/></div>
-        <div><label>KID</label><input id="f_kid" value="k_default"/></div>
-        <div><label>站点 Secret (ars_live_*)</label><input id="f_secret" placeholder="留空/掩码=保持原值"/></div>
+        <div id="row_sitekey"><label>Sitekey(自动生成)</label><input id="f_sitekey" readonly placeholder="创建后生成"/></div>
+        <div><label>KID(密钥版本, 不轮换填 k_default)</label><input id="f_kid" value="k_default"/></div>
+        <div id="row_secret"><label>站点 Secret(自动生成)</label><input id="f_secret" placeholder="创建后只显示一次"/></div>
         <div><label>Token 模式</label><select id="f_tokenMode"><option value="signed">signed(离线)</option><option value="opaque">opaque(在线一次性)</option></select></div>
-        <div><label>Provider</label><select id="f_provider"></select></div>
+        <div><label>Provider</label><select id="f_provider" onchange="toggleProvider()"></select></div>
         <div><label>禁用</label><select id="f_disabled"><option value="0">启用</option><option value="1">禁用</option></select></div>
         <div><label>允许的 Origin(逗号分隔,* = 全部)</label><input id="f_origins" value="*"/></div>
         <div><label>可访问 IP 白名单(逗号分隔,支持 CIDR,空=不限)</label><input id="f_ips" placeholder="203.0.113.0/24,10.0.0.5"/></div>
-        <div><label>启用的挑战(逗号分隔)</label><input id="f_challenges" value="behavior,pow,slider,image"/></div>
-        <div id="pc_siteKey_wrap"><label>Provider SiteKey(公开)</label><input id="f_pc_siteKey"/></div>
-        <div id="pc_secretKey_wrap"><label>Provider SecretKey(机密,留空/掩码=保持)</label><input id="f_pc_secretKey"/></div>
-        
       </div>
-      <label>Provider 额外选项(JSON)</label><input id="f_pc_options" placeholder='{"minScore":0.5}'/>
+      <div id="pc_fields" class="hidden">
+        <p class="muted" id="pc_hint" style="margin-top:10px">第三方厂商凭证(在厂商后台获取)：</p>
+        <div class="grid">
+          <div><label>Provider appId(公开)</label><input id="f_pc_appId"/></div>
+          <div><label>Provider appSecret(机密,留空/掩码=保持)</label><input id="f_pc_appSecret"/></div>
+        </div>
+        <label>Provider 额外选项(JSON)</label><input id="f_pc_options" placeholder='{"minScore":0.5}'/>
+      </div>
+      <p id="nativeNote" class="muted hidden" style="margin-top:10px">原生验证使用本服务生成的 sitekey 与 site secret，无需第三方凭证。</p>
       <div class="row" style="margin-top:14px"><button onclick="save()">保存</button><button class="ghost" onclick="cancelEdit()">取消</button></div>
     </div>
+    <div id="issued" class="card hidden"></div>
   </div>
 </div>
 <script>
@@ -94,46 +100,71 @@ async function load(){
     <td class="row"><button class="ghost" onclick='edit(\${JSON.stringify(s.sitekey)})'>编辑</button>
       <button class="danger" onclick='del(\${JSON.stringify(s.sitekey)})'>删除</button></td></tr>\`).join("") || "<tr><td colspan=5 class='muted'>暂无站点</td></tr>";
 }
+function toggleProvider(){
+  const isArgus = $("f_provider").value === "argus";
+  $("pc_fields").classList.toggle("hidden", isArgus);
+  $("nativeNote").classList.toggle("hidden", !isArgus);
+}
 function edit(sitekey){
   EDITING=sitekey;
   $("editor").classList.remove("hidden");
+  $("issued").classList.add("hidden");
+  const isNew = !sitekey;
   $("editorTitle").textContent=sitekey?("编辑 "+sitekey):"新建站点";
+  $("createNote").classList.toggle("hidden", !isNew);
+  // Sitekey/secret are generated on create; on edit show (secret masked, read-only-ish).
+  $("row_sitekey").classList.toggle("hidden", isNew);
+  $("row_secret").classList.toggle("hidden", isNew);
   const set=(id,v)=>$(id).value=v??"";
   if(sitekey){
     api("GET","/admin/api/sites/"+encodeURIComponent(sitekey)).then(({sitekey,...s})=>{
-      set("f_sitekey",sitekey); $("f_sitekey").disabled=true;
+      set("f_sitekey",sitekey); $("f_sitekey").readOnly=true;
       set("f_kid",s.kid); set("f_secret",s.secret||""); set("f_tokenMode",s.tokenMode||"signed");
       set("f_provider",s.provider||"argus"); set("f_disabled",s.disabled?"1":"0");
-      set("f_origins",(s.allowedOrigins||["*"]).join(",")); set("f_challenges",(s.challenges||[]).join(","));
-      set("f_pc_siteKey",s.providerConfig?.siteKey||""); set("f_pc_secretKey",s.providerConfig?.secretKey||""); set("f_ips",(s.accessibleIps||[]).join(","));
+      set("f_origins",(s.allowedOrigins||["*"]).join(","));
+      set("f_pc_appId",s.providerConfig?.appId||""); set("f_pc_appSecret",s.providerConfig?.appSecret||""); set("f_ips",(s.accessibleIps||[]).join(","));
       set("f_pc_options",s.providerConfig?.options?JSON.stringify(s.providerConfig.options):"");
+      toggleProvider();
     });
   }else{
-    ["f_sitekey","f_secret","f_pc_siteKey","f_pc_secretKey","f_ips","f_pc_options"].forEach(id=>set(id,""));
+    ["f_sitekey","f_secret","f_pc_appId","f_pc_appSecret","f_ips","f_pc_options"].forEach(id=>set(id,""));
     set("f_kid","k_default"); set("f_tokenMode","signed"); set("f_provider","argus"); set("f_disabled","0");
-    set("f_origins","*"); set("f_challenges","behavior,pow,slider,image"); $("f_sitekey").disabled=false;
+    set("f_origins","*"); toggleProvider();
   }
 }
 function cancelEdit(){ EDITING=null; $("editor").classList.add("hidden"); }
 async function save(){
-  const sitekey=$("f_sitekey").value.trim(); if(!sitekey) return msg("err","sitekey 必填");
+  const isNew = !EDITING;
+  // On create: sitekey + site secret are GENERATED by the server (not typed here).
+  // On edit: sitekey is fixed; secret is masked/keep-if-blank.
   const provider=$("f_provider").value;
   const pc={};
-  if($("f_pc_siteKey").value) pc.siteKey=$("f_pc_siteKey").value;
-  if($("f_pc_secretKey").value) pc.secretKey=$("f_pc_secretKey").value;
+  if($("f_pc_appId").value) pc.appId=$("f_pc_appId").value;
+  if($("f_pc_appSecret").value) pc.appSecret=$("f_pc_appSecret").value;
   try{ if($("f_pc_options").value) pc.options=JSON.parse($("f_pc_options").value); }catch{ return msg("err","options 不是合法 JSON"); }
   const body={
-    kid:$("f_kid").value, secret:$("f_secret").value, provider,
+    kid:$("f_kid").value, provider,
     providerConfig: (provider!=="argus")?pc:undefined,
     tokenMode:$("f_tokenMode").value, disabled:$("f_disabled").value==="1",
     allowedOrigins:$("f_origins").value.split(",").map(s=>s.trim()).filter(Boolean),
     accessibleIps:$("f_ips").value.split(",").map(s=>s.trim()).filter(Boolean),
-    challenges:$("f_challenges").value.split(",").map(s=>s.trim()).filter(Boolean),
   };
-  if(body.secret&&body.secret.indexOf("••")===0) delete body.secret; // keep existing
-  if(body.providerConfig&&body.providerConfig.secretKey&&body.providerConfig.secretKey.indexOf("••")===0) delete body.providerConfig.secretKey;
-  try{ await api("PUT","/admin/api/sites/"+encodeURIComponent(sitekey),body); msg("ok","已保存"); cancelEdit(); await load(); }
-  catch(e){ msg("err","保存失败: "+e.message); }
+  try{
+    if(isNew){
+      const r=await api("POST","/admin/api/sites",body);
+      // Show the generated sitekey + secret ONCE.
+      $("issued").classList.remove("hidden");
+      $("issued").innerHTML='<b>站点已创建 — 请立即复制（secret 只显示这一次）</b>'+
+        '<div class="row" style="margin-top:8px"><label style="margin:0">Sitekey</label><code>'+r.sitekey+'</code></div>'+
+        '<div class="row"><label style="margin:0">Site Secret</label><code>'+r.secret+'</code></div>';
+      msg("ok","创建成功"); cancelEdit(); await load();
+    }else{
+      if($("f_secret").value && $("f_secret").value.indexOf("••")!==0) body.secret=$("f_secret").value;
+      if(body.providerConfig&&body.providerConfig.appSecret&&body.providerConfig.appSecret.indexOf("••")===0) delete body.providerConfig.appSecret;
+      await api("PUT","/admin/api/sites/"+encodeURIComponent(EDITING),body);
+      msg("ok","已保存"); cancelEdit(); await load();
+    }
+  }catch(e){ msg("err","保存失败: "+e.message); }
 }
 async function del(sitekey){
   if(!confirm("删除站点 "+sitekey+" ?")) return;

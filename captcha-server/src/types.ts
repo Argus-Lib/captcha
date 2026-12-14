@@ -12,14 +12,14 @@ export type ProviderKind =
 
 /**
  * Per-provider credentials/options. Only the fields relevant to `provider` are
- * used. The public siteKey/appId is exposed to the widget (it is public by
- * design); secretKey stays on the server.
+ * used. The public appId is exposed to the widget (public by design); appSecret
+ * stays on the server.
  */
 export interface ProviderConfig {
-  /** Public key for the widget (Turnstile sitekey, reCAPTCHA site key, Tencent appId, …). */
-  siteKey?: string;
+  /** Public app id for the widget (Turnstile sitekey, reCAPTCHA site key, Tencent appId, …). */
+  appId?: string;
   /** Server-side secret (Turnstile secret, reCAPTCHA secret key, Tencent appSecret, …). */
-  secretKey?: string;
+  appSecret?: string;
   /** Extra provider-specific options (e.g. reCAPTCHA minScore, Tencent appId). */
   options?: Record<string, unknown>;
 }
@@ -47,7 +47,7 @@ export interface SiteConfig {
    * third-party provider the unified /v1/verify gateway proxies to it.
    */
   provider?: ProviderKind;
-  /** Provider credentials (public siteKey + server secretKey). */
+  /** Provider credentials (public appId + server appSecret). */
   providerConfig?: ProviderConfig;
   /**
    * Optional IP allow-list for backend API calls to this site (`/v1/verify`,

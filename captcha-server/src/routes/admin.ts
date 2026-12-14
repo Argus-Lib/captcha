@@ -1,7 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import { randomBytes } from "node:crypto";
 import type { ArgusContext } from "../app.js";
 import type { SiteConfig } from "../types.js";
 import { listProviders } from "../providers/index.js";
+
+const b64url = (b: Buffer) => b.toString("base64url");
 
 /**
  * Internal admin / config API — manages sites + provider configuration.
@@ -28,7 +31,7 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
     ...s,
     secret: s.secret ? mask(s.secret) : "",
     providerConfig: s.providerConfig
-      ? { ...s.providerConfig, secretKey: s.providerConfig.secretKey ? mask(s.providerConfig.secretKey) : undefined }
+      ? { ...s.providerConfig, appSecret: s.providerConfig.appSecret ? mask(s.providerConfig.appSecret) : undefined }
       : undefined,
   });
 
@@ -55,6 +58,31 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
     // include bootstrap (env/JSON) sites too, merged with DB
     const merged: Record<string, SiteConfig> = { ...ctx.opts.sites, ...all };
     return reply.send({ sites: Object.entries(merged).map(([id, s]) => ({ sitekey: id, ...redact(s) })) });
+  });
+
+  // Create a site with a server-GENERATED sitekey + site secret (shown once).
+  // Body may include provider/providerConfig/options; sitekey & secret are NOT
+  // taken from the client — they are generated here.
+  app.post("/admin/api/sites", async (req, reply) => {
+    if (!(await guard(req, reply))) return;
+    const body = (req.body ?? {}) as Partial<SiteConfig> & { label?: string };
+    const sitekey = `ark_live_${b64url(randomBytes(9))}`;
+    const secret = `ars_live_${b64url(randomBytes(24))}`;
+    const site: SiteConfig = {
+      kid: body.kid ?? "k_default",
+      secret, // generated
+      provider: body.provider ?? "argus",
+      providerConfig: body.providerConfig, // appId/appSecret come from the vendor (manual)
+      allowedOrigins: body.allowedOrigins ?? ["*"],
+      accessibleIps: body.accessibleIps ?? [],
+      challenges: body.challenges ?? ["behavior", "pow", "slider", "image"],
+      tokenMode: body.tokenMode ?? "signed",
+      disabled: body.disabled ?? false,
+    };
+    ctx.opts.configDb.upsert(sitekey, site);
+    ctx.opts.sites[sitekey] = site;
+    // Show generated credentials ONCE (the secret is never returned on list).
+    return reply.code(201).send({ ok: true, sitekey, secret, provider: site.provider });
   });
 
   app.get("/admin/api/sites/:id", async (req, reply) => {
@@ -85,7 +113,7 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
       disabled: body.disabled ?? existing?.disabled ?? false,
     };
     if (!site.secret) return reply.code(400).send({ ok: false, error: "secret required" });
-    if (site.providerConfig?.secretKey) site.providerConfig.secretKey = unmask(site.providerConfig.secretKey) ?? site.providerConfig.secretKey;
+    if (site.providerConfig?.appSecret) site.providerConfig.appSecret = unmask(site.providerConfig.appSecret) ?? site.providerConfig.appSecret;
     ctx.opts.configDb.upsert(id, site);
     // Reflect live: replace in the running sites map so new challenges use it.
     ctx.opts.sites[id] = site;

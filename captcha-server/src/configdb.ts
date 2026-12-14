@@ -6,7 +6,7 @@
  * Table `sites`:
  *   sitekey TEXT PK, provider TEXT, secret TEXT, kid TEXT,
  *   allowed_origins TEXT (json), challenges TEXT (json),
- *   provider_site_key TEXT, provider_secret_key TEXT, provider_options TEXT (json),
+ *   provider_app_id TEXT, provider_app_secret TEXT, provider_options TEXT (json),
  *   token_mode TEXT, disabled INTEGER, updated_at INTEGER
  */
 import initSqlJs, { type Database } from "sql.js";
@@ -21,8 +21,8 @@ CREATE TABLE IF NOT EXISTS sites (
   kid TEXT NOT NULL DEFAULT 'k_default',
   allowed_origins TEXT NOT NULL DEFAULT '["*"]',
   challenges TEXT NOT NULL DEFAULT '["behavior","pow","slider","image"]',
-  provider_site_key TEXT,
-  provider_secret_key TEXT,
+  provider_app_id TEXT,
+  provider_app_secret TEXT,
   provider_options TEXT,
   accessible_ips TEXT,
   token_mode TEXT DEFAULT 'signed',
@@ -87,12 +87,12 @@ export class ConfigDb {
     const pc = site.providerConfig;
     this.db.run(
       `INSERT INTO sites (sitekey,provider,secret,kid,allowed_origins,challenges,
-         provider_site_key,provider_secret_key,provider_options,accessible_ips,token_mode,disabled,updated_at)
+         provider_app_id,provider_app_secret,provider_options,accessible_ips,token_mode,disabled,updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(sitekey) DO UPDATE SET
          provider=excluded.provider, secret=excluded.secret, kid=excluded.kid,
          allowed_origins=excluded.allowed_origins, challenges=excluded.challenges,
-         provider_site_key=excluded.provider_site_key, provider_secret_key=excluded.provider_secret_key, provider_options=excluded.provider_options,
+         provider_app_id=excluded.provider_app_id, provider_app_secret=excluded.provider_app_secret, provider_options=excluded.provider_options,
          accessible_ips=excluded.accessible_ips, token_mode=excluded.token_mode,
          disabled=excluded.disabled, updated_at=excluded.updated_at`,
       [
@@ -102,8 +102,8 @@ export class ConfigDb {
         site.kid,
         JSON.stringify(site.allowedOrigins ?? ["*"]),
         JSON.stringify(site.challenges ?? ["behavior", "pow", "slider", "image"]),
-        pc?.siteKey ?? null,
-        pc?.secretKey ?? null,
+        pc?.appId ?? null,
+        pc?.appSecret ?? null,
         pc?.options ? JSON.stringify(pc.options) : null,
         JSON.stringify(site.accessibleIps ?? []),
         site.tokenMode ?? "signed",
@@ -147,12 +147,12 @@ function rowToSite(row: Record<string, unknown>): SiteConfig {
     disabled: Number(row.disabled) === 1,
     accessibleIps: parseJson<string[]>(row.accessible_ips, []),
   };
-  const siteKey = row.provider_site_key as string | null;
-  const secretKey = row.provider_secret_key as string | null;
-  if (siteKey || secretKey || row.provider_options) {
+  const appId = row.provider_app_id as string | null;
+  const appSecret = row.provider_app_secret as string | null;
+  if (appId || appSecret || row.provider_options) {
     site.providerConfig = {
-      siteKey: siteKey ?? undefined,
-      secretKey: secretKey ?? undefined,
+      appId: appId ?? undefined,
+      appSecret: appSecret ?? undefined,
       options: parseJson<Record<string, unknown> | undefined>(row.provider_options, undefined),
     };
   }
