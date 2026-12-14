@@ -20,7 +20,13 @@ export interface ProviderConfig {
   siteKey?: string;
   /** Server-side secret (Turnstile secret, reCAPTCHA secret key, Tencent appSecret, …). */
   secretKey?: string;
-  /** Extra provider-specific options (e.g. reCAPTCHA minScore, Tencent verify host). */
+  /**
+   * Vendor API base host/URL, when the vendor allows a configurable endpoint
+   * (e.g. a regional or self-hosted verification host). Configured per site in
+   * the admin UI — never auto-generated.
+   */
+  host?: string;
+  /** Extra provider-specific options (e.g. reCAPTCHA minScore, Tencent appId). */
   options?: Record<string, unknown>;
 }
 
@@ -77,6 +83,14 @@ export interface ArgusOptions {
   testMode?: boolean;
   /** Serve the built-in demo page at "/" (default true when a site exists). */
   builtinDemo?: boolean;
+  /**
+   * A mutable site/provider config store (SQLite). When present, admin API edits
+   * persist here and are merged into `sites` at boot.
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: avoid a hard import cycle
+  configDb?: any;
+  /** HTTP header name / token guarding the /admin API. If unset, /admin is off. */
+  adminToken?: string;
   logger?: boolean;
 }
 

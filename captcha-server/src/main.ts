@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { buildApp } from "./app.js";
+import { ConfigDb } from "./configdb.js";
 import type { ArgusOptions, SiteConfig } from "./types.js";
 
 interface RawConfig {
@@ -17,7 +18,7 @@ function expandEnv(value: string): string {
   return value.replace(/\$\{([A-Z0-9_]+)\}/g, (_m, name) => process.env[name] ?? "");
 }
 
-function loadConfig(): ArgusOptions {
+async function loadConfig(): Promise<ArgusOptions> {
   const configPath = process.env.ARGUS_CONFIG;
   let raw: RawConfig = {};
   if (configPath) {
@@ -28,9 +29,20 @@ function loadConfig(): ArgusOptions {
   const masterKey = process.env.ARGUS_MASTER_KEY ?? raw.masterKey;
   if (!masterKey) throw new Error("ARGUS_MASTER_KEY is required (32 bytes, base64url)");
 
-  const sites = raw.sites ?? defaultSitesFromEnv();
-  if (Object.keys(sites).length === 0) {
-    throw new Error("no sites configured (set ARGUS_CONFIG or ARGUS_SITE_* envs)");
+  // Bootstrap sites from env/JSON, then MERGE in SQLite-persisted sites (DB wins).
+  const bootstrap = raw.sites ?? defaultSitesFromEnv();
+  const configDbPath = process.env.ARGUS_CONFIG_DB; // e.g. /data/argus.sqlite
+  const adminToken = process.env.ARGUS_ADMIN_TOKEN;
+  let configDb: ConfigDb | undefined;
+  const sites: Record<string, SiteConfig> = { ...bootstrap };
+  if (configDbPath || adminToken) {
+    configDb = await ConfigDb.open(configDbPath ?? null);
+    const dbSites = configDb.all();
+    Object.assign(sites, dbSites);
+  }
+  // Allow boot with only a DB (no env/JSON sites).
+  if (Object.keys(sites).length === 0 && !adminToken) {
+    throw new Error("no sites configured (set ARGUS_CONFIG, ARGUS_SITE_* envs, or use /admin with ARGUS_ADMIN_TOKEN)");
   }
   for (const [k, s] of Object.entries(sites)) {
     if (!s.secret) throw new Error(`site ${k} missing secret`);
@@ -42,12 +54,14 @@ function loadConfig(): ArgusOptions {
     masterKey,
     sites,
     publicUrl,
-    mode: (process.env.ARGUS_MODE as ArgusOptions["mode"]) ?? raw.mode ?? "auto" as never,
+    mode: (process.env.ARGUS_MODE as ArgusOptions["mode"]) ?? raw.mode ?? ("auto" as never),
     redisUrl: process.env.ARGUS_REDIS_URL ?? raw.redisUrl,
     powBits: raw.powBits ?? (process.env.ARGUS_POW_BITS ? Number(process.env.ARGUS_POW_BITS) : 20),
     trustProxy: raw.trustProxy ?? true,
     testMode: raw.testMode ?? process.env.ARGUS_TEST_MODE === "1",
     builtinDemo: process.env.ARGUS_BUILTIN_DEMO !== "0",
+    configDb,
+    adminToken,
     logger: true,
   };
 }
@@ -72,7 +86,7 @@ function defaultSitesFromEnv(): Record<string, SiteConfig> {
 }
 
 async function main() {
-  const opts = loadConfig();
+  const opts = await loadConfig();
   const app = await buildApp(opts);
   const port = Number(process.env.PORT ?? 8080);
   const host = process.env.HOST ?? "0.0.0.0";

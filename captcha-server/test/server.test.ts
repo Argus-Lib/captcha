@@ -343,3 +343,46 @@ describe("session flow (backend opens → frontend completes → backend verifie
     expect(r.statusCode).toBe(401);
   });
 });
+
+describe("admin config API (SQLite-backed)", () => {
+  it("admin disabled without token; auth works with token", async () => {
+    const { ConfigDb } = await import("../src/configdb.js");
+    const configDb = await ConfigDb.open(null); // in-memory
+    const aapp = await buildApp({ ...opts, configDb, adminToken: "tok123", testMode: true, logger: false });
+    await aapp.ready();
+    // no token → 401
+    expect((await aapp.inject({ method: "GET", url: "/admin/api/sites" })).statusCode).toBe(401);
+    // with token → 200
+    const ok = await aapp.inject({ method: "GET", url: "/admin/api/sites", headers: { "x-argus-admin": "tok123" } });
+    expect(ok.statusCode).toBe(200);
+    await aapp.close();
+  });
+
+  it("creates a site that persists and is immediately usable", async () => {
+    const { ConfigDb } = await import("../src/configdb.js");
+    const configDb = await ConfigDb.open(null);
+    const aapp = await buildApp({ ...opts, configDb, adminToken: "tok123", testMode: true, logger: false });
+    await aapp.ready();
+    const secret = "ars_test_admin_0123456789abcdef0123456789";
+    const put = await aapp.inject({
+      method: "PUT", url: "/admin/api/sites/ark_admin_new",
+      headers: { "x-argus-admin": "tok123" },
+      payload: { secret, provider: "argus", allowedOrigins: ["http://localhost:8080"], challenges: ["pow"] },
+    });
+    expect(put.json().ok).toBe(true);
+    // persisted in DB
+    expect(configDb.get("ark_admin_new")?.secret).toBe(secret);
+    // redacted in list
+    const list = (await aapp.inject({ method: "GET", url: "/admin/api/sites", headers: { "x-argus-admin": "tok123" } })).json();
+    const row = list.sites.find((s: { sitekey: string }) => s.sitekey === "ark_admin_new");
+    expect(row.secret.startsWith("••")).toBe(true);
+    // immediately usable for init
+    const init2 = await aapp.inject({ method: "POST", url: "/v1/challenge/init", headers: { origin: "http://localhost:8080" }, payload: { sitekey: "ark_admin_new", type: "pow" } });
+    expect(init2.statusCode).toBe(200);
+    // delete
+    const del = await aapp.inject({ method: "DELETE", url: "/admin/api/sites/ark_admin_new", headers: { "x-argus-admin": "tok123" } });
+    expect(del.json().removed).toBe(true);
+    expect(configDb.get("ark_admin_new")).toBeNull();
+    await aapp.close();
+  });
+});
