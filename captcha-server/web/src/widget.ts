@@ -17,6 +17,8 @@ export interface WidgetConfig {
   sessionId?: string;
   /** Client token that authorizes completing the session. */
   clientToken?: string;
+  /** Host page owns the "I'm human" checkbox; the widget starts on execute. */
+  hostUI?: boolean;
 }
 
 export function getWidgetConfig(): WidgetConfig {
@@ -30,6 +32,7 @@ export function getWidgetConfig(): WidgetConfig {
     lang: params.get("lang") ?? "en",
     sessionId: params.get("session") ?? undefined,
     clientToken: params.get("ct") ?? undefined,
+    hostUI: params.get("hostui") === "1",
   };
 }
 
@@ -247,6 +250,8 @@ export function startWidget(): void {
 
   // ---------- Message bridge ----------
 
+  const hostUI = config.hostUI === true;
+
   window.addEventListener("message", (ev: MessageEvent) => {
     if (parentOrigin !== "*" && ev.origin !== parentOrigin) return;
     if (!isHostMessage(ev.data)) return;
@@ -254,18 +259,29 @@ export function startWidget(): void {
     if (msg.type === "argus:init") {
       hostConfig = { ...hostConfig, ...msg.payload };
     } else if (msg.type === "argus:execute") {
-      // Show the "I'm human" checkbox; verification starts on click.
       collector = new SignalCollector();
-      renderCheckbox("idle", beginVerification);
+      if (hostUI) {
+        // Host page owns the "I'm human" checkbox (already clicked); start now.
+        void beginVerification();
+      } else {
+        // Show the "I'm human" checkbox; verification starts on click.
+        renderCheckbox("idle", beginVerification);
+      }
     } else if (msg.type === "argus:reset") {
       collector.dispose();
       collector = new SignalCollector();
-      renderCheckbox("idle", beginVerification);
+      if (hostUI) {
+        void beginVerification();
+      } else {
+        renderCheckbox("idle", beginVerification);
+      }
     }
   });
 
-  // Render the checkbox immediately so the widget is usable even before execute().
-  renderCheckbox("idle", beginVerification);
+  if (!hostUI) {
+    // Render the checkbox inside the widget (standalone / embed mode).
+    renderCheckbox("idle", beginVerification);
+  }
   report({ source: "argus-widget", version: PROTOCOL_VERSION, type: "argus:ready", payload: { version: PROTOCOL_VERSION } });
   setHeight();
 }

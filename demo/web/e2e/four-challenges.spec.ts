@@ -98,8 +98,9 @@ for (const challenge of ["pow", "slider", "image"]) {
 
     await page.goto(`${DEMO}/`, { waitUntil: "networkidle" });
     await page.click(`.tab[data-challenge="${challenge}"]`);
+    // The "I'm human" checkbox is now on the HOST page (not in the iframe).
+    await page.locator(".argus-host-check").click();
     const frame = page.frameLocator('iframe[title="Argus human verification"]');
-    await frame.locator(".argus-checkbox").click();
 
     // wait for the matching challenge to be initialised
     await expect

@@ -13,7 +13,7 @@ install: ## Install JS workspace deps
 	pnpm install
 
 build: ## Build JS packages
-	pnpm -r --filter './packages/*' --filter './server' --filter './sdks/web' run build
+	pnpm -r --filter './packages/*' --filter @argus-lib/captcha-server --filter @argus-lib/captcha-web run build
 
 test: ## Run JS tests
 	pnpm -r run test
@@ -61,4 +61,4 @@ demo: ## Run the full demo stack (docker compose)
 	cd demo && docker compose up --build
 
 clean:
-	rm -rf node_modules packages/*/dist server/dist sdks/web/dist cpp/build rust/target
+	rm -rf node_modules node/*/dist captcha-server/dist captcha-server/web/dist cpp/build rust/target

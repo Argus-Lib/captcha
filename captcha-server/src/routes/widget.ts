@@ -18,10 +18,11 @@ function resolveWidgetDir(): string | null {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     process.env.ARGUS_WIDGET_DIR,
-    // packaged: captcha-server/dist -> ../web/dist (captcha root/web/dist)
+    // packaged: captcha-server/dist -> ../../web/dist? No: widget lives at
+    // captcha-server/web/dist. From dist/routes/up: ../../web/dist.
     join(here, "..", "..", "web", "dist"),
-    join(process.cwd(), "..", "web", "dist"),
     join(process.cwd(), "web", "dist"),
+    join(process.cwd(), "..", "web", "dist"),
     join(here, "widget"),
   ].filter(Boolean) as string[];
   for (const c of candidates) {

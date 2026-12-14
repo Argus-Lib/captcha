@@ -3,5 +3,5 @@ packages:
   - "node/cli"
   - "captcha-server"
   - "node/verify"
-  - "web"
+  - "captcha-server/web"
   - "demo/web"

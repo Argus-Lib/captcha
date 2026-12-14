@@ -35,8 +35,7 @@ function build(challenge) {
     onError: (e) => showResult("err", `Verification failed: ${e.code} — ${e.message}`),
   });
   captcha.mount(mount);
-  // Kick off the widget so the "I'm human" checkbox appears.
-  void captcha.execute().catch(() => {});
+  // The host page renders the "I'm human" checkbox; the user clicks it to start.
 }
 
 tabs.addEventListener("click", (ev) => {
