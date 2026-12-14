@@ -26,9 +26,7 @@ export const turnstile: Provider = {
   },
   async verify(token, cfg, ctx): Promise<ProviderResult> {
     const secret = cfg?.secretKey ?? "";
-    const base = (cfg?.host ?? "https://challenges.cloudflare.com").replace(/\/+$/, "");
-    const verifyUrl = base.includes("/siteverify") ? base : base + "/turnstile/v0/siteverify";
-    const j = (await postForm(verifyUrl, {
+    const j = (await postForm("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       secret,
       response: token,
       remoteip: ctx.remoteip ?? "",
@@ -52,9 +50,7 @@ export const recaptcha: Provider = {
   },
   async verify(token, cfg, ctx): Promise<ProviderResult> {
     const secret = cfg?.secretKey ?? "";
-    const base = (cfg?.host ?? "https://www.google.com").replace(/\/+$/, "");
-    const verifyUrl = base.includes("/siteverify") ? base : base + "/recaptcha/api/siteverify";
-    const j = (await postForm(verifyUrl, {
+    const j = (await postForm("https://www.google.com/recaptcha/api/siteverify", {
       secret,
       response: token,
       remoteip: ctx.remoteip ?? "",

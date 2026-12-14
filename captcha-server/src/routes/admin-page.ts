@@ -55,10 +55,11 @@ export function adminPageRoutes(app: FastifyInstance, ctx: ArgusContext) {
         <div><label>Provider</label><select id="f_provider"></select></div>
         <div><label>禁用</label><select id="f_disabled"><option value="0">启用</option><option value="1">禁用</option></select></div>
         <div><label>允许的 Origin(逗号分隔,* = 全部)</label><input id="f_origins" value="*"/></div>
+        <div><label>可访问 IP 白名单(逗号分隔,支持 CIDR,空=不限)</label><input id="f_ips" placeholder="203.0.113.0/24,10.0.0.5"/></div>
         <div><label>启用的挑战(逗号分隔)</label><input id="f_challenges" value="behavior,pow,slider,image"/></div>
         <div id="pc_siteKey_wrap"><label>Provider SiteKey(公开)</label><input id="f_pc_siteKey"/></div>
         <div id="pc_secretKey_wrap"><label>Provider SecretKey(机密,留空/掩码=保持)</label><input id="f_pc_secretKey"/></div>
-        <div id="pc_host_wrap"><label>Provider Host(可选,厂商API地址)</label><input id="f_pc_host" placeholder="https://vendor.example.com"/></div>
+        
       </div>
       <label>Provider 额外选项(JSON)</label><input id="f_pc_options" placeholder='{"minScore":0.5}'/>
       <div class="row" style="margin-top:14px"><button onclick="save()">保存</button><button class="ghost" onclick="cancelEdit()">取消</button></div>
@@ -104,11 +105,11 @@ function edit(sitekey){
       set("f_kid",s.kid); set("f_secret",s.secret||""); set("f_tokenMode",s.tokenMode||"signed");
       set("f_provider",s.provider||"argus"); set("f_disabled",s.disabled?"1":"0");
       set("f_origins",(s.allowedOrigins||["*"]).join(",")); set("f_challenges",(s.challenges||[]).join(","));
-      set("f_pc_siteKey",s.providerConfig?.siteKey||""); set("f_pc_secretKey",s.providerConfig?.secretKey||""); set("f_pc_host",s.providerConfig?.host||"");
+      set("f_pc_siteKey",s.providerConfig?.siteKey||""); set("f_pc_secretKey",s.providerConfig?.secretKey||""); set("f_ips",(s.accessibleIps||[]).join(","));
       set("f_pc_options",s.providerConfig?.options?JSON.stringify(s.providerConfig.options):"");
     });
   }else{
-    ["f_sitekey","f_secret","f_pc_siteKey","f_pc_secretKey","f_pc_host","f_pc_options"].forEach(id=>set(id,""));
+    ["f_sitekey","f_secret","f_pc_siteKey","f_pc_secretKey","f_ips","f_pc_options"].forEach(id=>set(id,""));
     set("f_kid","k_default"); set("f_tokenMode","signed"); set("f_provider","argus"); set("f_disabled","0");
     set("f_origins","*"); set("f_challenges","behavior,pow,slider,image"); $("f_sitekey").disabled=false;
   }
@@ -120,13 +121,13 @@ async function save(){
   const pc={};
   if($("f_pc_siteKey").value) pc.siteKey=$("f_pc_siteKey").value;
   if($("f_pc_secretKey").value) pc.secretKey=$("f_pc_secretKey").value;
-  if($("f_pc_host").value) pc.host=$("f_pc_host").value;
   try{ if($("f_pc_options").value) pc.options=JSON.parse($("f_pc_options").value); }catch{ return msg("err","options 不是合法 JSON"); }
   const body={
     kid:$("f_kid").value, secret:$("f_secret").value, provider,
     providerConfig: (provider!=="argus")?pc:undefined,
     tokenMode:$("f_tokenMode").value, disabled:$("f_disabled").value==="1",
     allowedOrigins:$("f_origins").value.split(",").map(s=>s.trim()).filter(Boolean),
+    accessibleIps:$("f_ips").value.split(",").map(s=>s.trim()).filter(Boolean),
     challenges:$("f_challenges").value.split(",").map(s=>s.trim()).filter(Boolean),
   };
   if(body.secret&&body.secret.indexOf("••")===0) delete body.secret; // keep existing

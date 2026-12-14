@@ -15,11 +15,54 @@ import type { ArgusContext } from "../app.js";
 import type { SiteConfig } from "../types.js";
 import { REGISTRY, type InitContext } from "../challenges/registry.js";
 
-export function getSite(ctx: ArgusContext, sitekey: unknown): SiteConfig {
+/** Check an IPv4/IPv6 address against a CIDR-or-exact allow-list. */
+export function ipAllowed(ip: string | undefined, allow: string[] | undefined): boolean {
+  if (!allow || allow.length === 0) return true; // empty list = unrestricted
+  if (!ip) return false;
+  // normalize IPv4-mapped IPv6 (::ffff:1.2.3.4)
+  const norm = ip.replace(/^::ffff:/i, "");
+  for (const entry of allow) {
+    const e = entry.trim();
+    if (!e) continue;
+    if (e === norm) return true;
+    // IPv4 CIDR
+    const cidr = e.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/);
+    if (cidr) {
+      const bits = Number(cidr[2]);
+      if (ipv4InCidr(norm, cidr[1] as string, bits)) return true;
+    }
+  }
+  return false;
+}
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let n = 0;
+  for (const p of parts) {
+    const v = Number(p);
+    if (!Number.isInteger(v) || v < 0 || v > 255) return null;
+    n = (n << 8) | v;
+  }
+  return n >>> 0;
+}
+function ipv4InCidr(ip: string, base: string, bits: number): boolean {
+  const a = ipv4ToInt(ip);
+  const b = ipv4ToInt(base);
+  if (a === null || b === null || bits < 0 || bits > 32) return false;
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+  return (a & mask) === (b & mask);
+}
+
+export function getSite(ctx: ArgusContext, sitekey: unknown, ip?: string): SiteConfig {
   if (typeof sitekey !== "string") throw new ArgusError("ARGUS_INVALID_REQUEST", 400, false, "sitekey required");
   const site = ctx.opts.sites[sitekey];
   if (!site) throw new ArgusError("ARGUS_UNKNOWN_SITEKEY", 400, false, "unknown sitekey");
   if (site.disabled) throw new ArgusError("ARGUS_SITE_DISABLED", 403, false, "site disabled");
+  // Backend-API IP allow-list (only enforced when an ip is supplied by the caller).
+  if (ip !== undefined && !ipAllowed(ip, site.accessibleIps)) {
+    throw new ArgusError("ARGUS_IP_NOT_ALLOWED", 403, false, "ip not allowed for this site");
+  }
   return site;
 }
 

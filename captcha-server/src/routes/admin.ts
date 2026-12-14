@@ -79,6 +79,7 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
       provider: body.provider ?? existing?.provider ?? "argus",
       providerConfig: body.providerConfig ?? existing?.providerConfig,
       allowedOrigins: body.allowedOrigins ?? existing?.allowedOrigins ?? ["*"],
+      accessibleIps: body.accessibleIps ?? existing?.accessibleIps ?? [],
       challenges: body.challenges ?? existing?.challenges ?? ["behavior", "pow", "slider", "image"],
       tokenMode: body.tokenMode ?? existing?.tokenMode ?? "signed",
       disabled: body.disabled ?? existing?.disabled ?? false,

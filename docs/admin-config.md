@@ -2,7 +2,7 @@
 
 Captcha-server can persist per-site + per-provider configuration in **SQLite**
 (sql.js / WASM — zero native build) and expose an **internal admin page** to
-manage it. Each site's provider credentials (`appId`/`appSecret`/`host`/options)
+manage it. Each site's provider credentials (`appId`/`appSecret`/options) and per-site `accessibleIps`
 are **entered by the operator** — nothing is auto-generated.
 
 ## Enable
@@ -32,7 +32,7 @@ Open `http://your-host:8080/admin`, enter the admin token, and manage sites.
 | Challenges | which Argus challenges are enabled (for `argus` provider) |
 | **Provider SiteKey / appId** | the vendor's **public** key (e.g. Turnstile site key, Tencent appId) |
 | **Provider SecretKey / appSecret** | the vendor's **secret** (server-side only) |
-| **Provider Host** | optional vendor API base URL (for self-hosted / regional endpoints) |
+| **Accessible IPs** | backend-API IP allow-list (comma list, supports IPv4 CIDR like `10.0.0.0/8`); empty = any. Restricts `/v1/verify`, `/v1/siteverify`, `/v1/session` to trusted IPs |
 | Provider options | JSON (e.g. reCAPTCHA `{"minScore":0.5}`, Tencent `{"secretId":"...","secretKey":"..."}`) |
 
 Secrets are **redacted** in list responses (`••••••abcd`); leaving a masked value
@@ -55,5 +55,5 @@ unchanged keeps the stored secret.
   columns). Restrict filesystem access. For stronger at-rest protection, mount an
   encrypted volume or leave secrets in env (`${ENV}`) instead.
 - Put the admin page behind your network boundary / VPN; it is an internal tool.
-- Provider `host` lets you point a provider at a self-hosted/regional endpoint —
-  configure only trusted hosts.
+- Each site can restrict its backend-API calls to trusted source IPs via `accessibleIps`.
+

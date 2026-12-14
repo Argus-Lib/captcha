@@ -60,7 +60,7 @@ export function verifyGatewayRoutes(app: FastifyInstance, ctx: ArgusContext) {
     }
     let site;
     try {
-      site = getSite(ctx, body.sitekey);
+      site = getSite(ctx, body.sitekey, req.ip);
     } catch {
       return reply.send({ success: false, codes: ["ARGUS_UNKNOWN_SITEKEY"] });
     }

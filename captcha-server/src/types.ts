@@ -20,12 +20,6 @@ export interface ProviderConfig {
   siteKey?: string;
   /** Server-side secret (Turnstile secret, reCAPTCHA secret key, Tencent appSecret, …). */
   secretKey?: string;
-  /**
-   * Vendor API base host/URL, when the vendor allows a configurable endpoint
-   * (e.g. a regional or self-hosted verification host). Configured per site in
-   * the admin UI — never auto-generated.
-   */
-  host?: string;
   /** Extra provider-specific options (e.g. reCAPTCHA minScore, Tencent appId). */
   options?: Record<string, unknown>;
 }
@@ -55,6 +49,13 @@ export interface SiteConfig {
   provider?: ProviderKind;
   /** Provider credentials (public siteKey + server secretKey). */
   providerConfig?: ProviderConfig;
+  /**
+   * Optional IP allow-list for backend API calls to this site (`/v1/verify`,
+   * `/v1/siteverify`, `/v1/session`). Empty = allow any IP. Supports exact IPv4/
+   * IPv6 addresses and simple IPv4 CIDR (e.g. "10.0.0.0/8"). Configured in the
+   * admin UI. The client widget/browser flow is NOT IP-restricted by this.
+   */
+  accessibleIps?: string[];
   allowedOrigins: string[];
   challenges: ChallengeType[];
   difficulty?: { powBits?: number; sliderTolerancePx?: number; imageTargets?: number };

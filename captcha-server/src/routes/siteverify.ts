@@ -1,5 +1,6 @@
 import { verifyToken } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
+import { ipAllowed } from "./helpers.js";
 
 /**
  * POST /v1/siteverify — online token validation.
@@ -22,7 +23,11 @@ export function siteverifyRoutes(app: import("fastify").FastifyInstance, ctx: Ar
     // identify the site by matching the secret
     const siteEntry = Object.entries(ctx.opts.sites).find(([, s]) => s.secret === secret);
     if (!siteEntry) return reply.send({ success: false, codes: ["TOKEN_UNKNOWN_KID"] });
-    const [sitekey] = siteEntry;
+    const [sitekey, siteCfg] = siteEntry;
+    // Per-site backend-API IP allow-list.
+    if (!ipAllowed(req.ip, siteCfg.accessibleIps)) {
+      return reply.code(403).send({ success: false, codes: ["ARGUS_IP_NOT_ALLOWED"] });
+    }
 
     // ---- Opaque one-time token ----
     if (response.startsWith("opt_")) {

@@ -90,7 +90,7 @@ export function sessionRoutes(app: FastifyInstance, ctx: ArgusContext) {
     if (!body.sitekey || !body.secret) return reply.code(400).send({ ok: false, error: "sitekey+secret required" });
     let site;
     try {
-      site = getSite(ctx, body.sitekey);
+      site = getSite(ctx, body.sitekey, req.ip);
     } catch {
       return reply.send({ ok: false, error: "unknown site" });
     }
@@ -152,10 +152,12 @@ export function sessionRoutes(app: FastifyInstance, ctx: ArgusContext) {
     const site = ctx.opts.sites[rec.sitekey];
     if (!site) return reply.code(404).send({ success: false, error: "unknown site" });
 
-    // Reuse the unified /v1/verify logic by internal call.
+    // Reuse the unified /v1/verify logic by internal call (forward the client IP
+    // so per-site accessibleIps is evaluated against the real caller).
     const vres = await app.inject({
       method: "POST",
       url: "/v1/verify",
+      remoteAddress: req.ip,
       payload: { sitekey: rec.sitekey, token: body.token, secret: site.secret, remoteip: req.ip },
     });
     const vr = vres.json() as { success: boolean; challenge?: string; risk?: number; codes?: string[] };

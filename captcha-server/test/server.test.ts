@@ -386,3 +386,32 @@ describe("admin config API (SQLite-backed)", () => {
     await aapp.close();
   });
 });
+
+describe("per-site accessibleIps (backend API IP allow-list)", () => {
+  it("ipAllowed CIDR + exact matching", async () => {
+    const { ipAllowed } = await import("../src/routes/helpers.js");
+    expect(ipAllowed("10.0.0.5", ["10.0.0.0/8"])).toBe(true);
+    expect(ipAllowed("11.0.0.5", ["10.0.0.0/8"])).toBe(false);
+    expect(ipAllowed("203.0.113.7", ["203.0.113.7"])).toBe(true);
+    expect(ipAllowed("any", [])).toBe(true); // empty = unrestricted
+    expect(ipAllowed("::ffff:10.1.2.3", ["10.0.0.0/8"])).toBe(true); // mapped v6
+  });
+
+  it("/v1/verify enforces accessibleIps", async () => {
+    const ikey = "ark_ip_demo";
+    const isecret = "ars_test_ip_0123456789abcdef0123456789";
+    const iapp = await buildApp({
+      ...opts,
+      sites: { [ikey]: { kid: "k", secret: isecret, allowedOrigins: ["*"], challenges: ["pow"], accessibleIps: ["10.0.0.0/8"] } },
+      testMode: true, logger: false,
+    });
+    await iapp.ready();
+    // from a blocked IP → 401/403 (success:false)
+    const blocked = await iapp.inject({ method: "POST", url: "/v1/verify", remoteAddress: "8.8.8.8", payload: { sitekey: ikey, token: "x", secret: isecret } });
+    expect(blocked.json().success).toBe(false);
+    // from an allowed IP → proceeds (token invalid but not IP-blocked)
+    const allowed = await iapp.inject({ method: "POST", url: "/v1/verify", remoteAddress: "10.1.2.3", payload: { sitekey: ikey, token: "argus.v1.x.y", secret: isecret } });
+    expect(allowed.json().codes).not.toContain("ARGUS_IP_NOT_ALLOWED");
+    await iapp.close();
+  });
+});
