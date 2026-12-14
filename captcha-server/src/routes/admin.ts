@@ -96,14 +96,16 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
   app.put("/admin/api/sites/:id", async (req, reply) => {
     if (!(await guard(req, reply))) return;
     const id = (req.params as { id: string }).id;
-    const body = (req.body ?? {}) as Partial<SiteConfig> & { providerConfig?: SiteConfig["providerConfig"] };
+    const body = (req.body ?? {}) as Partial<SiteConfig> & { providerConfig?: SiteConfig["providerConfig"]; regenerateSecret?: boolean };
     if (!id) return reply.code(400).send({ ok: false, error: "sitekey required" });
     // Merge with existing so partial updates work; a provided secret is used as-is
     // (masked values coming back from the UI are replaced only if non-masked).
     const existing = (ctx.opts.configDb.get(id) as SiteConfig | null) ?? ctx.opts.sites[id];
+    // Secret rotation: regenerate a fresh site secret on demand.
+    const rotatedSecret = body.regenerateSecret ? `ars_live_${b64url(randomBytes(24))}` : undefined;
     const site: SiteConfig = {
       kid: body.kid ?? existing?.kid ?? "k_default",
-      secret: unmask(body.secret) ?? existing?.secret ?? "",
+      secret: rotatedSecret ?? unmask(body.secret) ?? existing?.secret ?? "",
       provider: body.provider ?? existing?.provider ?? "argus",
       providerConfig: body.providerConfig ?? existing?.providerConfig,
       allowedOrigins: body.allowedOrigins ?? existing?.allowedOrigins ?? ["*"],
@@ -117,7 +119,8 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
     ctx.opts.configDb.upsert(id, site);
     // Reflect live: replace in the running sites map so new challenges use it.
     ctx.opts.sites[id] = site;
-    return reply.send({ ok: true, sitekey: id });
+    // Return the rotated secret once (only when rotated).
+    return reply.send({ ok: true, sitekey: id, ...(rotatedSecret ? { secret: rotatedSecret } : {}) });
   });
 
   app.delete("/admin/api/sites/:id", async (req, reply) => {
