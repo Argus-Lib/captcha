@@ -2,15 +2,18 @@ import { ArgusClient, clientId, type TrailPoint, type AnswerResponse } from "./c
 import { SignalCollector, TrailSampler } from "./trail.js";
 import { collectFingerprint } from "./fingerprint.js";
 import { sealTelemetry } from "./telemetry.js";
+import type { Strings } from "./i18n.js";
 
 type Pane = (host: HTMLElement, ctx: PaneContext) => Promise<void>;
 
-interface PaneContext {
+export interface PaneContext {
   client: ArgusClient;
   init: { sitekey: string; endpoint: string; cdata?: string };
   challenge: { type: string; ticket: string; payload: Record<string, unknown> };
   signals: SignalCollector;
   cid: string;
+  /** i18n strings for the active language. */
+  t: Strings;
   onAnswer: (r: AnswerResponse) => void | Promise<void>;
 }
 
@@ -58,7 +61,7 @@ async function submit(
 
 const powPane: Pane = async (host, ctx) => {
   const p = ctx.challenge.payload as { challenge: string; difficultyBits: number };
-  host.replaceChildren(el("div", { class: "argus-row" }, `Verifying you are human… (difficulty ${p.difficultyBits})`));
+  host.replaceChildren(el("div", { class: "argus-row" }, `${ctx.t.verifying} (${p.difficultyBits})`));
   // Vite bundles the TS worker and rewrites this URL; base:"./" keeps it relative
   // so it resolves under the widget's served path (/v1/widget/assets/...).
   const worker = new Worker(new URL("./pow.worker.ts", import.meta.url), { type: "module" });
@@ -96,8 +99,11 @@ const sliderPane: Pane = async (host, ctx) => {
     height: String(p.pieceDim),
     draggable: "false",
     class: "argus-slider-piece",
+    "aria-label": ctx.t.ariaSlider,
+    role: "slider",
+    tabindex: "0",
   });
-  const hint = el("div", { class: "argus-slider-hint" }, "拖动拼图块到缺口");
+  const hint = el("div", { class: "argus-slider-hint" }, ctx.t.sliderHint);
   frame.append(bg, piece);
   host.append(frame, hint);
 
@@ -186,6 +192,37 @@ const sliderPane: Pane = async (host, ctx) => {
   piece.addEventListener("pointermove", onMove);
   piece.addEventListener("pointerup", onUp);
   piece.addEventListener("pointercancel", onUp);
+
+  // Keyboard accessibility: arrow keys nudge the piece; Enter/Space releases it.
+  // A screen-reader / keyboard user can still align the piece to the gap.
+  piece.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (!dragging) {
+      dragging = true;
+      dragStartAt = performance.now();
+      trail.length = 0;
+      record();
+    }
+    const step = e.shiftKey ? 10 : 3;
+    const maxLeft = p.width - p.pieceSize;
+    const maxTop = p.height - p.pieceSize;
+    let moved = true;
+    switch (e.key) {
+      case "ArrowLeft": left = Math.max(0, left - step); break;
+      case "ArrowRight": left = Math.min(maxLeft, left + step); break;
+      case "ArrowUp": top = Math.max(0, top - step); break;
+      case "ArrowDown": top = Math.min(maxTop, top + step); break;
+      case "Enter":
+      case " ":
+        void onUp({ pointerId: 0 } as PointerEvent);
+        break;
+      default: moved = false;
+    }
+    if (moved) {
+      e.preventDefault();
+      place();
+      record();
+    }
+  });
 };
 
 // ---------------- Image pane (grid / text) ----------------
@@ -217,8 +254,8 @@ const imagePane: Pane = async (host, ctx) => {
   host.appendChild(wrap);
 
   if (p.variant === "text") {
-    const input = el("input", { class: "argus-input", placeholder: "Enter the characters", maxlength: String(p.length ?? 5) });
-    const btn = el("button", { class: "argus-btn", type: "button" }, "Verify");
+    const input = el("input", { class: "argus-input", placeholder: ctx.t.enterChars, "aria-label": ctx.t.enterChars, maxlength: String(p.length ?? 5) });
+    const btn = el("button", { class: "argus-btn", type: "button" }, ctx.t.verify);
     wrap.append(input, btn);
     const go = async () => {
       btn.disabled = true;
@@ -250,14 +287,14 @@ const imagePane: Pane = async (host, ctx) => {
       if (selected.has(i)) selected.delete(i);
       else if (selected.size < targetCount + 1) selected.add(i);
       cell.classList.toggle("selected", selected.has(i));
-      submitBtn.textContent = `Verify · 已选 ${selected.size}`;
+      submitBtn.textContent = ctx.t.verifySelected(selected.size);
     });
     gridLayer.appendChild(cell);
   }
   stage.appendChild(gridLayer);
 
   const actions = el("div", { class: "argus-actions" });
-  const submitBtn = el("button", { class: "argus-btn", type: "button" }, `Verify · 已选 0`);
+  const submitBtn = el("button", { class: "argus-btn", type: "button" }, ctx.t.verifySelected(0));
   actions.appendChild(submitBtn);
   wrap.appendChild(actions);
 
@@ -276,7 +313,7 @@ const behaviorPane: Pane = async (host, ctx) => {
   // Give the human a short window to interact (hover, move).
   const sampler = new TrailSampler();
   const wrap = el("div", { class: "argus-behavior" });
-  const prompt = el("div", { class: "argus-row" }, "Please move your cursor / tap to continue.");
+  const prompt = el("div", { class: "argus-row" }, ctx.t.moveToContinue);
   wrap.appendChild(prompt);
   host.replaceChildren(wrap);
   const rect = wrap.getBoundingClientRect();

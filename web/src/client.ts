@@ -79,6 +79,28 @@ export class ArgusClient {
     return { ...body, ticket } as ChallengeInitResponse;
   }
 
+  /** Session init: confirm the client token, learn the provider + widget config. */
+  async initSession(sessionId: string, clientToken: string): Promise<{
+    provider: string;
+    status: string;
+    widget: Record<string, unknown>;
+    expiresAt: number;
+  }> {
+    const url = new URL(`/v1/session/${encodeURIComponent(sessionId)}`, this.endpoint);
+    url.searchParams.set("ct", clientToken);
+    const res = await fetch(url);
+    return (await res.json()) as { provider: string; status: string; widget: Record<string, unknown>; expiresAt: number };
+  }
+
+  /** Session complete: submit the solved token; marks the session completed. */
+  async completeSession(sessionId: string, clientToken: string, token: string): Promise<{ success: boolean; codes?: string[] }> {
+    const { body } = await this.post<{ success: boolean; codes?: string[] }>(
+      `/v1/session/${encodeURIComponent(sessionId)}/complete`,
+      { clientToken, token },
+    );
+    return body;
+  }
+
   answer(args: {
     sitekey: string;
     type: string;

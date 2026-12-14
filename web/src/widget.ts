@@ -3,6 +3,7 @@ import { SignalCollector, TrailSampler } from "./trail.js";
 import { collectFingerprint } from "./fingerprint.js";
 import { sealTelemetry } from "./telemetry.js";
 import { PANES } from "./panes.js";
+import { strings, detectLocale } from "./i18n.js";
 import { PROTOCOL_VERSION, isHostMessage, type WidgetMessage } from "./protocol.js";
 
 export interface WidgetConfig {
@@ -12,6 +13,10 @@ export interface WidgetConfig {
   challenge?: string;
   theme?: string;
   lang?: string;
+  /** Optional session id (backend opened via POST /v1/session). */
+  sessionId?: string;
+  /** Client token that authorizes completing the session. */
+  clientToken?: string;
 }
 
 export function getWidgetConfig(): WidgetConfig {
@@ -23,6 +28,8 @@ export function getWidgetConfig(): WidgetConfig {
     challenge: params.get("challenge") ?? undefined,
     theme: params.get("theme") ?? "auto",
     lang: params.get("lang") ?? "en",
+    sessionId: params.get("session") ?? undefined,
+    clientToken: params.get("ct") ?? undefined,
   };
 }
 
@@ -32,16 +39,11 @@ interface ChallengeRef {
   payload: Record<string, unknown>;
 }
 
-const LABELS = {
-  en: { human: "I'm human", checking: "Checking…", verified: "Verified", retry: "Retry" },
-  zh: { human: "我是人类", checking: "正在验证…", verified: "验证通过", retry: "重试" },
-};
-
 export function startWidget(): void {
   const config = getWidgetConfig();
   applyTheme(config.theme ?? "auto");
   const root = document.getElementById("root") ?? document.body;
-  const labels = LABELS[(config.lang as keyof typeof LABELS) in LABELS ? (config.lang as "en" | "zh") : "en"];
+  const labels = strings(config.lang ?? detectLocale());
   const parentOrigin = (() => {
     try {
       return document.referrer ? new URL(document.referrer).origin : "*";
@@ -82,6 +84,12 @@ export function startWidget(): void {
 
   const emitSuccess = (res: AnswerSuccess) => {
     collector.dispose();
+    // In session mode, mark the session completed (the widget is same-origin with
+    // the server, so it can call complete). Best-effort; the token itself is still
+    // returned so a non-session backend can verify directly.
+    if (config.sessionId && config.clientToken) {
+      void client.completeSession(config.sessionId, config.clientToken, res.token).catch(() => {});
+    }
     report({
       source: "argus-widget",
       version: PROTOCOL_VERSION,
@@ -146,6 +154,7 @@ export function startWidget(): void {
       challenge,
       signals: collector,
       cid,
+      t: labels,
       onAnswer: async (res: AnswerResponse) => {
         if (res.ok) {
           renderCheckbox("verified", () => {});

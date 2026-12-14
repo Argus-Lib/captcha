@@ -29,7 +29,9 @@ export default defineConfig({
         },
       },
     },
-    minify: false,
+    // Minify with esbuild: widget.js is the cross-origin iframe bundle (was ~147KB
+    // unminified); minification roughly cuts it ~3-4x. Keep entry names stable.
+    minify: "esbuild",
     emptyOutDir: true,
   },
   plugins: [

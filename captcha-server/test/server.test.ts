@@ -296,3 +296,50 @@ describe("unified verify gateway — third-party provider proxy", () => {
     await mapp.close();
   });
 });
+
+describe("session flow (backend opens → frontend completes → backend verifies)", () => {
+  it("full session lifecycle with a native token", async () => {
+    // 1) backend opens a session
+    const s1 = await app.inject({ method: "POST", url: "/v1/session", payload: { sitekey: SITEKEY, secret: SECRET } });
+    const sess = s1.json();
+    expect(sess.ok).toBe(true);
+    expect(sess.provider).toBe("argus");
+    expect(sess.sessionId).toMatch(/^sess_/);
+    const { sessionId, clientToken } = sess;
+
+    // 2) frontend init (needs the client token)
+    const sessInfo = await app.inject({ method: "GET", url: `/v1/session/${sessionId}?ct=${clientToken}` });
+    expect(sessInfo.json().ok).toBe(true);
+    expect(sessInfo.json().provider).toBe("argus");
+    const bad = await app.inject({ method: "GET", url: `/v1/session/${sessionId}?ct=wrong` });
+    expect(bad.statusCode).toBe(403);
+
+    // 3) solve a challenge, complete the session
+    const ci = await init("pow");
+    const s = await solve(ci.body.ticket);
+    const ans = await answer(ci.body.ticket, "pow", s.answer, s.trail, s.signals);
+    const comp = await app.inject({ method: "POST", url: `/v1/session/${sessionId}/complete`, payload: { clientToken, token: ans.body.token } });
+    expect(comp.json().success).toBe(true);
+
+    // 4) backend verifies the session (one-time)
+    const v1 = await app.inject({ method: "POST", url: `/v1/session/${sessionId}/verify`, payload: { secret: SECRET } });
+    expect(v1.json().success).toBe(true);
+    expect(v1.json().provider).toBe("argus");
+    // second verify fails: consumed
+    const v2 = await app.inject({ method: "POST", url: `/v1/session/${sessionId}/verify`, payload: { secret: SECRET } });
+    expect(v2.json().success).toBe(false);
+    expect(v2.json().codes[0]).toBe("SESSION_INVALID_OR_USED");
+  });
+
+  it("verify fails if session not completed", async () => {
+    const sess = (await app.inject({ method: "POST", url: "/v1/session", payload: { sitekey: SITEKEY, secret: SECRET } })).json();
+    const v = await app.inject({ method: "POST", url: `/v1/session/${sess.sessionId}/verify`, payload: { secret: SECRET } });
+    expect(v.json().success).toBe(false);
+    expect(v.json().codes[0]).toBe("SESSION_NOT_COMPLETED");
+  });
+
+  it("session creation requires the correct secret", async () => {
+    const r = await app.inject({ method: "POST", url: "/v1/session", payload: { sitekey: SITEKEY, secret: "wrong" } });
+    expect(r.statusCode).toBe(401);
+  });
+});

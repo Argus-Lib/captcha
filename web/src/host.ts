@@ -15,6 +15,10 @@ export interface ArgusOptions {
   challenge?: "auto" | "pow" | "slider" | "image" | "behavior";
   theme?: "light" | "dark" | "auto";
   language?: "en" | "zh";
+  /** Optional: run inside a backend-opened session (POST /v1/session). */
+  sessionId?: string;
+  /** Client token that authorizes completing the session. */
+  clientToken?: string;
   /** Path of the widget page on the service. */
   widgetPath?: string;
   onSuccess?: (r: SuccessResult) => void;
@@ -76,6 +80,8 @@ export class ArgusCaptcha {
     u.searchParams.set("endpoint", this.opts.endpoint);
     if (this.opts.theme) u.searchParams.set("theme", this.opts.theme);
     if (this.opts.language) u.searchParams.set("lang", this.opts.language);
+    if (this.opts.sessionId) u.searchParams.set("session", this.opts.sessionId);
+    if (this.opts.clientToken) u.searchParams.set("ct", this.opts.clientToken);
     return u.toString();
   }
 
