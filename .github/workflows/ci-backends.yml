@@ -40,6 +40,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      # The rust/ workspace holds the core crate + the axum server; cargo test
+      # runs the token/ticket/pow vector tests AND the server e2e tests.
+      - run: cargo fmt --all -- --check
+        working-directory: rust
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: rust
       - run: make conformance-rust
 
   cpp:

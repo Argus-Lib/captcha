@@ -1,0 +1,37 @@
+[package]
+name = "argus-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Argus CAPTCHA HTTP API server (axum): challenge/verify/session/provider API + admin config API."
+
+[dependencies]
+argus-captcha = { path = "../core" }
+axum = "0.7"
+base64.workspace = true
+fontdue = "0.9.5"
+hex = "0.4"
+png = "0.18.1"
+rand.workspace = true
+reqwest = { version = "0.12", features = ["json"] }
+rusqlite = { version = "0.31", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tiny-skia = "0.12.0"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tower = { version = "0.4", features = ["util"] }
+
+[[bin]]
+name = "argus-server"
+path = "src/main.rs"
+
+[lib]
+name = "argus_server"
+path = "src/lib.rs"

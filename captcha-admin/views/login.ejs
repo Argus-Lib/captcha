@@ -1,0 +1,20 @@
+<%- include('partials/_head', { title: 'Argus · 登录' }) %>
+<body>
+<header>
+  <div class="brand">Argus · 配置管理</div>
+  <span class="muted">模式：<%= mode %></span>
+</header>
+<div class="wrap">
+  <div class="card" style="max-width:460px;margin:40px auto">
+    <h2>管理员登录</h2>
+    <p class="sub">输入 <code>ARGUS_ADMIN_TOKEN</code> 以管理站点与 Provider。</p>
+    <% if (error) { %><div class="msg err"><%= error %></div><% } %>
+    <form method="post" action="/login">
+      <label>Admin Token</label>
+      <input name="token" type="password" placeholder="ARGUS_ADMIN_TOKEN" autofocus required/>
+      <div class="actions"><button type="submit">登录</button></div>
+    </form>
+    <p class="hint">令牌保存在本机 HttpOnly Cookie 中；远程模式下会转发到服务端 /admin/api/*。</p>
+  </div>
+</div>
+</body></html>

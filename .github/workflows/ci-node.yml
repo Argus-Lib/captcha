@@ -22,4 +22,5 @@ jobs:
       - run: pnpm --filter @argus-lib/captcha-core build
       - run: pnpm -r run test
       - run: pnpm --filter @argus-lib/captcha-server build
+      - run: pnpm --filter @argus-lib/captcha-admin build
       - run: pnpm --filter @argus-lib/captcha-web build

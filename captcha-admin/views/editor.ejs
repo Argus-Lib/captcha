@@ -1,0 +1,110 @@
+<%- include('partials/_head', { title: site ? ('Argus · 编辑 ' + siteKey) : 'Argus · 新建站点' }) %>
+<%
+  const intg = (site && site.integration) || {};
+  const prov = (site && site.provider) || { kind: 'argus' };
+  const allChallenges = ['behavior','pow','slider','image'];
+  const enabledChallenges = intg.challenges || allChallenges;
+  const joinCsv = (arr) => (arr || []).join(',');
+%>
+<body>
+<header>
+  <div class="brand">Argus · 配置管理</div>
+  <span class="muted">模式：<%= mode %></span>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h2><%= site ? ('编辑 ' + siteKey) : '新建站点' %></h2>
+    <p class="sub"><%= site ? '' : 'Sitekey 与 Site Secret 由服务端在创建时自动生成，Secret 只显示一次。' %></p>
+
+    <form method="post" action="<%= site ? ('/sites/' + encodeURIComponent(siteKey)) : '/sites' %>">
+      <div class="section-title">接入凭证 · 你的前后端 ⇄ 本服务</div>
+      <div class="grid2">
+        <div>
+          <label>Sitekey</label>
+          <input value="<%= site ? siteKey : '（创建后生成）' %>" readonly/>
+        </div>
+        <div>
+          <label>站点 Secret<%= site ? '（已隐藏）' : '' %></label>
+          <input value="<%= site ? '（只在创建/轮换时显示一次）' : '（创建后生成）' %>" readonly/>
+        </div>
+        <div>
+          <label>Token 校验模式</label>
+          <select name="tokenMode">
+            <option value="signed" <%= (intg.tokenMode || 'signed') === 'signed' ? 'selected' : '' %>>signed · 离线验签</option>
+            <option value="opaque" <%= intg.tokenMode === 'opaque' ? 'selected' : '' %>>opaque · 在线一次性</option>
+          </select>
+        </div>
+        <div>
+          <label>KID（密钥版本）</label>
+          <input name="kid" value="<%= intg.kid || 'k_default' %>"/>
+        </div>
+        <div>
+          <label>Ticket TTL（秒，可选）</label>
+          <input name="ttlSec" type="number" min="0" value="<%= intg.ttlSec ?? '' %>" placeholder="120"/>
+        </div>
+        <div>
+          <label>Token TTL（秒，可选）</label>
+          <input name="tokenTtlSec" type="number" min="0" value="<%= intg.tokenTtlSec ?? '' %>" placeholder="300"/>
+        </div>
+        <div>
+          <label>状态</label>
+          <select name="disabled">
+            <option value="0" <%= intg.disabled ? '' : 'selected' %>>启用</option>
+            <option value="1" <%= intg.disabled ? 'selected' : '' %>>禁用</option>
+          </select>
+        </div>
+      </div>
+
+      <label>允许的 Origin（逗号分隔，* = 全部）</label>
+      <input name="allowedOrigins" value="<%= joinCsv(intg.allowedOrigins) || '*' %>"/>
+
+      <label>可访问 IP 白名单（逗号分隔，支持 IPv4 CIDR，空 = 不限）</label>
+      <input name="accessibleIps" value="<%= joinCsv(intg.accessibleIps) %>" placeholder="203.0.113.0/24, 10.0.0.5"/>
+
+      <label>挑战类型（仅 argus 有效）</label>
+      <div class="row wrap">
+        <% for (const c of allChallenges) { %>
+          <label class="check"><input type="checkbox" name="challenges" value="<%= c %>" <%= enabledChallenges.includes(c) ? 'checked' : '' %>/> <%= c %></label>
+        <% } %>
+      </div>
+
+      <div class="section-title">验证 Provider · 本服务 ⇄ 第三方厂商</div>
+      <div class="grid2">
+        <div>
+          <label>Provider</label>
+          <select name="provider" id="provider">
+            <% for (const p of providers) { %>
+              <option value="<%= p %>" <%= (prov.kind || 'argus') === p ? 'selected' : '' %>><%= p %></option>
+            <% } %>
+          </select>
+        </div>
+        <div id="appIdField">
+          <label>appId（公开）</label>
+          <input name="appId" value="<%= prov.appId || '' %>" placeholder="厂商后台获取"/>
+        </div>
+        <div id="appSecretField">
+          <label>appSecret（机密；留空=保持现有）</label>
+          <input name="appSecret" value="<%= prov.appSecret || '' %>"/>
+        </div>
+      </div>
+      <div id="optionsField">
+        <label>额外选项（JSON）</label>
+        <input name="options" value="<%= prov.options ? JSON.stringify(prov.options) : '' %>" placeholder='{"minScore":0.5}'/>
+      </div>
+      <p class="hint">前端 widget 使用本服务 sitekey；appId/appSecret 仅用于本服务向厂商校验。原生（argus）无需第三方凭证。</p>
+
+      <div class="actions">
+        <a class="btn ghost" href="/sites">取消</a>
+        <button type="submit">保存</button>
+      </div>
+    </form>
+
+    <% if (site) { %>
+      <form method="post" action="/sites/<%= encodeURIComponent(siteKey) %>/rotate" onsubmit="return confirm('轮换后将生成新 Secret，旧 Secret 立即失效。继续？')" style="margin-top:14px">
+        <button class="danger sm">轮换 Secret</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+<script src="/assets/editor.js"></script>
+</body></html>

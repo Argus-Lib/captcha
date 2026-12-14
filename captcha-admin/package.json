@@ -1,0 +1,54 @@
+{
+  "name": "@argus-lib/captcha-admin",
+  "version": "0.1.0",
+  "description": "Argus CAPTCHA admin console — standalone full-stack app (Fastify + EJS) for managing sites/providers against the shared config (SQLite or a remote server's admin API).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "./dist/main.js",
+  "files": [
+    "dist",
+    "views",
+    "public"
+  ],
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "build": "tsup",
+    "start": "node dist/main.js",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@argus-lib/captcha-server": "workspace:*",
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/static": "^8.0.4",
+    "@fastify/view": "^11.1.1",
+    "ejs": "^3.1.10",
+    "fastify": "^5.2.1",
+    "@fastify/formbody": "^8.0.2"
+  },
+  "devDependencies": {
+    "@types/ejs": "^3.1.5",
+    "@types/node": "^22.10.2",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Argus-Lib/captcha.git"
+  },
+  "homepage": "https://github.com/Argus-Lib/captcha#readme",
+  "keywords": [
+    "argus",
+    "captcha",
+    "admin",
+    "defense"
+  ],
+  "author": "Argus-Lib contributors"
+}

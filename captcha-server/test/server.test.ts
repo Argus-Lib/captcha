@@ -346,8 +346,8 @@ describe("session flow (backend opens → frontend completes → backend verifie
 
 describe("admin config API (SQLite-backed)", () => {
   it("admin disabled without token; auth works with token", async () => {
-    const { ConfigDb } = await import("../src/configdb.js");
-    const configDb = await ConfigDb.open(null); // in-memory
+    const { SqliteStore } = await import("../src/config/index.js");
+    const configDb = await SqliteStore.open({ path: ":memory:" });
     const aapp = await buildApp({ ...opts, configDb, adminToken: "tok123", testMode: true, logger: false });
     await aapp.ready();
     // no token → 401
@@ -359,23 +359,28 @@ describe("admin config API (SQLite-backed)", () => {
   });
 
   it("creates a site that persists and is immediately usable", async () => {
-    const { ConfigDb } = await import("../src/configdb.js");
-    const configDb = await ConfigDb.open(null);
+    const { SqliteStore } = await import("../src/config/index.js");
+    const configDb = await SqliteStore.open({ path: ":memory:" });
     const aapp = await buildApp({ ...opts, configDb, adminToken: "tok123", testMode: true, logger: false });
     await aapp.ready();
     const secret = "ars_test_admin_0123456789abcdef0123456789";
     const put = await aapp.inject({
       method: "PUT", url: "/admin/api/sites/ark_admin_new",
       headers: { "x-argus-admin": "tok123" },
-      payload: { secret, provider: "argus", allowedOrigins: ["http://localhost:8080"], challenges: ["pow"] },
+      payload: {
+        integration: { siteSecret: secret, allowedOrigins: ["http://localhost:8080"], challenges: ["pow"] },
+        provider: { kind: "argus" },
+      },
     });
     expect(put.json().ok).toBe(true);
-    // persisted in DB
+    // persisted in DB (flat SiteConfig)
     expect(configDb.get("ark_admin_new")?.secret).toBe(secret);
-    // redacted in list
+    expect(configDb.get("ark_admin_new")?.challenges).toEqual(["pow"]);
+    // grouped view with redacted secret
     const list = (await aapp.inject({ method: "GET", url: "/admin/api/sites", headers: { "x-argus-admin": "tok123" } })).json();
-    const row = list.sites.find((s: { sitekey: string }) => s.sitekey === "ark_admin_new");
-    expect(row.secret.startsWith("••")).toBe(true);
+    const row = list.sites.find((s: { siteKey: string }) => s.siteKey === "ark_admin_new");
+    expect(row.integration.siteSecret.startsWith("••")).toBe(true);
+    expect(row.provider.kind).toBe("argus");
     // immediately usable for init
     const init2 = await aapp.inject({ method: "POST", url: "/v1/challenge/init", headers: { origin: "http://localhost:8080" }, payload: { sitekey: "ark_admin_new", type: "pow" } });
     expect(init2.statusCode).toBe(200);
@@ -383,6 +388,46 @@ describe("admin config API (SQLite-backed)", () => {
     const del = await aapp.inject({ method: "DELETE", url: "/admin/api/sites/ark_admin_new", headers: { "x-argus-admin": "tok123" } });
     expect(del.json().removed).toBe(true);
     expect(configDb.get("ark_admin_new")).toBeNull();
+    await aapp.close();
+  });
+
+  it("partial update (omitting provider) preserves a third-party providerConfig", async () => {
+    const { SqliteStore } = await import("../src/config/index.js");
+    const configDb = await SqliteStore.open({ path: ":memory:" });
+    const aapp = await buildApp({ ...opts, configDb, adminToken: "tok123", testMode: true, logger: false });
+    await aapp.ready();
+    const h = { "x-argus-admin": "tok123" };
+    const put = await aapp.inject({
+      method: "PUT", url: "/admin/api/sites/ark_tp",
+      headers: h,
+      payload: {
+        integration: { siteSecret: "ars_test_tp_0123456789abcdef01234567" },
+        provider: { kind: "turnstile", appId: "pk-public", appSecret: "sk-secret" },
+      },
+    });
+    expect(put.json().ok).toBe(true);
+    // Regenerate the secret WITHOUT mentioning `provider`.
+    const rot = await aapp.inject({ method: "PUT", url: "/admin/api/sites/ark_tp", headers: h, payload: { regenerateSecret: true } });
+    expect(rot.json().integration.siteSecret).toMatch(/^ars_live_/);
+    const stored = configDb.get("ark_tp");
+    expect(stored?.provider).toBe("turnstile");
+    // credentials must survive the partial update (regression: was wiped before)
+    expect(stored?.providerConfig?.appId).toBe("pk-public");
+    expect(stored?.providerConfig?.appSecret).toBe("sk-secret");
+    await aapp.close();
+  });
+
+  it("an explicit switch back to argus drops provider credentials", async () => {
+    const { SqliteStore } = await import("../src/config/index.js");
+    const configDb = await SqliteStore.open({ path: ":memory:" });
+    const aapp = await buildApp({ ...opts, configDb, adminToken: "tok123", testMode: true, logger: false });
+    await aapp.ready();
+    const h = { "x-argus-admin": "tok123" };
+    await aapp.inject({ method: "PUT", url: "/admin/api/sites/ark_tp2", headers: h,
+      payload: { integration: { siteSecret: "ars_test_tp_0123456789abcdef01234567" }, provider: { kind: "turnstile", appId: "pk", appSecret: "sk" } } });
+    await aapp.inject({ method: "PUT", url: "/admin/api/sites/ark_tp2", headers: h,
+      payload: { provider: { kind: "argus" } } });
+    expect(configDb.get("ark_tp2")?.providerConfig).toBeUndefined();
     await aapp.close();
   });
 });

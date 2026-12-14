@@ -1,9 +1,9 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import fp from "fastify-plugin";
-import { registerRoutes } from "./routes/index.js";
 import { deriveKeys, redactConfig } from "./keys.js";
+import { registerRoutes } from "./routes/index.js";
 import { MemoryStore } from "./store/memory.js";
 import { RedisStore } from "./store/redis.js";
 import type { ArgusOptions, Store } from "./types.js";

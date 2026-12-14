@@ -1,0 +1,40 @@
+<%- include('partials/_head', { title: 'Argus · 站点' }) %>
+<body>
+<header>
+  <div class="brand">Argus · 配置管理</div>
+  <div class="row">
+    <span class="muted">模式：<%= mode %></span>
+    <form method="post" action="/logout"><button class="ghost sm">退出</button></form>
+  </div>
+</header>
+<div class="wrap">
+  <div class="card">
+    <div class="toolbar">
+      <div><h2>站点 / Provider</h2><p class="sub">每个站点对应一个 sitekey，选择验证 Provider 并配置凭证。</p></div>
+      <a class="btn" href="/sites/new">+ 新建站点</a>
+    </div>
+    <table><thead><tr><th>Sitekey</th><th>Provider</th><th>Token</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody>
+      <% if (sites.length === 0) { %>
+        <tr><td colspan="5" class="muted" style="text-align:center;padding:24px">暂无站点，点击右上角「新建站点」</td></tr>
+      <% } %>
+      <% for (const s of sites) { %>
+        <tr>
+          <td><code><%= s.siteKey %></code></td>
+          <td><span class="pill <%= s.provider.kind === 'argus' ? 'gray' : '' %>"><%= s.provider.kind %></span></td>
+          <td><%= s.integration.tokenMode %></td>
+          <td><% if (s.integration.disabled) { %><span class="badge-off">禁用</span><% } else { %><span class="badge-ok">启用</span><% } %></td>
+          <td>
+            <div class="row" style="justify-content:flex-end">
+              <a class="btn ghost sm" href="/sites/<%= encodeURIComponent(s.siteKey) %>">编辑</a>
+              <form method="post" action="/sites/<%= encodeURIComponent(s.siteKey) %>/delete" onsubmit="return confirm('删除站点 <%= s.siteKey %> ？此操作不可撤销。')">
+                <button class="danger sm">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      <% } %>
+      </tbody></table>
+  </div>
+</div>
+</body></html>

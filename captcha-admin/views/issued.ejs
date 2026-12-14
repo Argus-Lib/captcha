@@ -1,0 +1,29 @@
+<%- include('partials/_head', { title: 'Argus · 结果' }) %>
+<%
+  const isRotated = typeof rotated !== 'undefined' && rotated;
+  const isSaved = typeof saved !== 'undefined' && saved;
+  const hasSecret = typeof siteSecret !== 'undefined' && siteSecret;
+  const key = typeof siteKey !== 'undefined' ? siteKey : '';
+%>
+<body>
+<header><div class="brand">Argus · 配置管理</div></header>
+<div class="wrap">
+  <div class="card issued">
+    <% if (hasSecret) { %>
+      <h2><%= isRotated ? 'Secret 已轮换' : (isSaved ? '已保存' : '站点已创建') %> — 请立即保存</h2>
+      <p class="sub">Site Secret（接入凭证）只显示这一次，之后无法再次查看。</p>
+      <div class="kv">
+        <span class="k">Sitekey</span><code><%= key %></code>
+        <span class="k">Site Secret</span><code><%= siteSecret %></code>
+      </div>
+    <% } else { %>
+      <h2>已保存</h2>
+      <p class="sub">站点 <code><%= key %></code> 的配置已更新。</p>
+    <% } %>
+    <div class="actions">
+      <a class="btn" href="/sites">返回站点列表</a>
+      <a class="btn ghost" href="/sites/<%= encodeURIComponent(key) %>">继续编辑</a>
+    </div>
+  </div>
+</div>
+</body></html>

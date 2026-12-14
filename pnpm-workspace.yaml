@@ -1,7 +1,8 @@
 packages:
   - "node/core"
   - "node/cli"
+  - "captcha-admin"
   - "captcha-server"
   - "node/verify"
-  - "captcha-server/web"
+  - "web"
   - "demo/web"

@@ -59,21 +59,28 @@ column tells you what to install; the `dir` column is where the source lives.
 |---|---|---|---|
 | `spec/` | Language-neutral protocol, JSON schemas, conformance vectors | — | — |
 | `node/core/` | Crypto & token engine: sign/verify tokens, AES-GCM tickets, PoW, scoring | `@argus-lib/captcha-core` | `npm i @argus-lib/captcha-core` |
-| `captcha-server/` | The Argus verification **service** (Fastify): challenges, judges, signs tokens, **unified `/v1/verify` gateway** for all providers | `@argus-lib/captcha-server` | `npm i @argus-lib/captcha-server` |
-| `node/cli/` | `argus-captcha` command to generate keys / verify config | `@argus-lib/captcha-cli` | `npx @argus-lib/captcha-cli keygen` |
+| `captcha-server/` | **Node API server** (Fastify, pure API): challenges, judges, tokens, `/v1/verify` gateway, sessions, providers. Ships the shared site-config module (`@argus-lib/captcha-server/config`). | `@argus-lib/captcha-server` | `npm i @argus-lib/captcha-server` |
+| `rust/` | **Rust API server** (`rust/server`, axum) + shared core (`rust/core`, crypto/PoW/scoring) — same API as the Node server, wire-compatible | — | `cargo build -p argus-server` |
+| `captcha-admin/` | Standalone **admin console** (Fastify + EJS), manages sites/providers against the shared config or a server's admin API | `@argus-lib/captcha-admin` | `npm i @argus-lib/captcha-admin` |
+| `node/cli/` | `argus-captcha` ops CLI: site create/list/update/delete/rotate, export/import, keygen, verify | `@argus-lib/captcha-cli` | `npx @argus-lib/captcha-cli help` |
 | `node/verify/` | Business-backend verify **middleware** (header token + routes) | `@argus-lib/captcha-verify` | `npm i @argus-lib/captcha-verify` |
-| `web/` | Browser widget — `<argus-captcha>` element + iframe (also used by mobile WebViews) | `@argus-lib/captcha-web` | `npm i @argus-lib/captcha-web` |
+| `web/` | **Browser widget SDK** — `<argus-captcha>` element / `ArgusCaptcha`, rendered **inline** in the host page (no iframe, no server-side page) | `@argus-lib/captcha-web` | `npm i @argus-lib/captcha-web` |
 | `android/` | Kotlin WebView shell for Android apps | (Maven/SPM, not npm) | — |
 | `ios/` | Swift WKWebView shell for iOS apps | (SPM, not npm) | — |
-| `python/ ruby/ go/ rust/ php/ cpp/ java/ zig/` | **Offline token verifiers** — verify a token on your backend with only the site secret, one isolated directory per language | — | copy / package per language |
+| `python/ ruby/ go/ rust/core/ php/ cpp/ java/ zig/` | **Offline token verifiers** — verify a token on your backend with only the site secret | — | copy / package per language |
 | `demo/` | Runnable demo: a protected form + a site backend that verifies offline | `@argus-lib/demo-web` (private) | `make demo` |
 | `docs/` | Integration, self-hosting, key-management, threat model | — | — |
 
-**How the pieces fit:** `web/` (browser) talks to `captcha-server/` (the service), which
-uses `node/core/` to mint tokens. Your backend then verifies the token **offline**
-with any `python/ ruby/ go/ rust/ php/ cpp/ java/ zig/` port — no call back to the
-service. All ports share `spec/vectors`, so a token verifies identically everywhere
-(`make conformance`).
+**How the pieces fit:** the **browser widget** (`web/`, the `@argus-lib/captcha-web`
+SDK) renders the challenge **inline in your own page** — no iframe, no widget page
+served by the backend — and talks to either **API server** (`captcha-server/` or
+`rust/server`, same HTTP contract and wire format). Both servers are **pure API**
+and read site config from one **shared SQLite file**
+(`captcha-server/src/config/schema.sql`), written by the **CLI** or the
+**captcha-admin** app; config changes hot-reload into running servers. Tokens are
+verified **offline** by your backend with any language port (or online via
+`/v1/siteverify`). Because both servers implement the same crypto against
+`spec/vectors`, a token minted by one verifies on the other.
 
 ## License
 

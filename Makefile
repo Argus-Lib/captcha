@@ -61,4 +61,4 @@ demo: ## Run the full demo stack (docker compose)
 	cd demo && docker compose up --build
 
 clean:
-	rm -rf node_modules node/*/dist captcha-server/dist captcha-server/web/dist cpp/build rust/target
+	rm -rf node_modules node/*/dist captcha-server/dist cpp/build rust/target

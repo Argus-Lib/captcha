@@ -1,0 +1,248 @@
+import {
+  type AnswerResponse,
+  type AnswerSuccess,
+  ArgusClient,
+  type TrailPoint,
+  clientId,
+} from "./client.js";
+import { collectFingerprint } from "./fingerprint.js";
+import { detectLocale, strings } from "./i18n.js";
+import { PANES } from "./panes.js";
+import { sealTelemetry } from "./telemetry.js";
+import { SignalCollector, TrailSampler } from "./trail.js";
+
+/**
+ * Inline widget engine. Renders the challenge UI DIRECTLY into a host-page
+ * container (no iframe, no postMessage, no separate deployed widget page).
+ * Results are delivered through callbacks.
+ */
+export interface WidgetConfig {
+  sitekey: string;
+  endpoint: string;
+  cdata?: string;
+  challenge?: string;
+  theme?: "light" | "dark" | "auto";
+  lang?: string;
+  /** Optional backend-opened session (POST /v1/session). */
+  sessionId?: string;
+  clientToken?: string;
+  /** Explicit embedding-site origin (overrides document.referrer). */
+  embedOrigin?: string;
+}
+
+export interface WidgetCallbacks {
+  onSuccess: (res: AnswerSuccess) => void;
+  onError: (err: { code: string; message: string }) => void;
+  onReset?: () => void;
+}
+
+interface ChallengeRef {
+  type: string;
+  ticket: string;
+  payload: Record<string, unknown>;
+}
+
+type BoxState = "idle" | "checking" | "verified" | "error";
+
+export class ArgusWidgetEngine {
+  private client: ArgusClient;
+  private cid: string;
+  private labels: ReturnType<typeof strings>;
+  private collector = new SignalCollector();
+  private theme: string;
+
+  constructor(
+    private config: WidgetConfig,
+    private root: HTMLElement,
+    private cb: WidgetCallbacks,
+  ) {
+    this.client = new ArgusClient(config.endpoint);
+    this.cid = clientId();
+    this.labels = strings(config.lang ?? detectLocale());
+    this.theme = config.theme ?? "auto";
+    this.applyTheme();
+  }
+
+  private applyTheme(): void {
+    const dark =
+      this.theme === "dark" ||
+      (this.theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+    this.root.dataset.theme = dark ? "dark" : "light";
+  }
+
+  /** Render the entry "I'm human" checkbox and begin on click. */
+  mount(): void {
+    this.renderCheckbox("idle", () => void this.begin());
+  }
+
+  /** Programmatic start (same as clicking the checkbox). */
+  execute(): void {
+    void this.begin();
+  }
+
+  private renderCheckbox(state: BoxState, onClick: () => void, errMsg?: string): void {
+    const wrap = document.createElement("button");
+    wrap.type = "button";
+    wrap.className = `argus-checkbox argus-state-${state}`;
+    wrap.setAttribute("aria-live", "polite");
+    const box = document.createElement("span");
+    box.className = "argus-box";
+    if (state === "checking") box.innerHTML = '<span class="argus-spinner"></span>';
+    else if (state === "verified") box.innerHTML = '<span class="argus-check">✓</span>';
+    const label = document.createElement("span");
+    label.className = "argus-label";
+    label.textContent =
+      state === "checking"
+        ? this.labels.checking
+        : state === "verified"
+          ? this.labels.verified
+          : state === "error"
+            ? (errMsg ?? this.labels.retry)
+            : this.labels.human;
+    const brand = document.createElement("span");
+    brand.className = "argus-brand";
+    brand.textContent = "Argus";
+    wrap.append(box, label, brand);
+    if (state === "idle" || state === "error") wrap.addEventListener("click", onClick);
+    else wrap.disabled = true;
+    this.root.replaceChildren(wrap);
+  }
+
+  private showError(code: string, message: string): void {
+    const d = document.createElement("div");
+    d.className = "argus-error";
+    d.textContent = message || code;
+    this.root.append(d);
+  }
+
+  private succeed(res: AnswerSuccess): void {
+    this.collector.dispose();
+    if (this.config.sessionId && this.config.clientToken) {
+      void this.client
+        .completeSession(this.config.sessionId, this.config.clientToken, res.token)
+        .catch(() => {});
+    }
+    this.renderCheckbox("verified", () => {});
+    this.cb.onSuccess(res);
+  }
+
+  /** Render a visible challenge pane; handle success + escalation. */
+  private async runChallenge(challenge: ChallengeRef): Promise<void> {
+    const pane = PANES[challenge.type];
+    if (!pane) {
+      this.cb.onError({ code: "ARGUS_INTERNAL", message: `unknown challenge ${challenge.type}` });
+      return;
+    }
+    await pane(this.root, {
+      client: this.client,
+      init: {
+        sitekey: this.config.sitekey,
+        endpoint: this.config.endpoint,
+        cdata: this.config.cdata,
+      },
+      challenge,
+      signals: this.collector,
+      cid: this.cid,
+      t: this.labels,
+      onAnswer: async (res: AnswerResponse) => {
+        if (res.ok) {
+          setTimeout(() => this.succeed(res), 300);
+          return;
+        }
+        const next = "next" in res ? res.next : undefined;
+        if (next) {
+          this.collector = new SignalCollector();
+          await this.runChallenge({ type: next.type, ticket: next.ticket, payload: next.payload });
+          return;
+        }
+        this.showError(res.error.code, res.error.message);
+        this.cb.onError({ code: res.error.code, message: res.error.message });
+      },
+    });
+  }
+
+  private async begin(): Promise<void> {
+    this.collector = new SignalCollector();
+    this.renderCheckbox("checking", () => {});
+    // Collect pointer activity while "checking"; doubles as the behavior signal.
+    const sampler = new TrailSampler();
+    const rect = this.root.getBoundingClientRect();
+    const onMove = (e: PointerEvent) => sampler.record(e.clientX, e.clientY, rect);
+    this.root.addEventListener("pointermove", onMove);
+    this.root.addEventListener("pointerdown", onMove);
+    await new Promise((r) => setTimeout(r, 650));
+    this.root.removeEventListener("pointermove", onMove);
+    this.root.removeEventListener("pointerdown", onMove);
+
+    const init = await this.client.init({
+      sitekey: this.config.sitekey,
+      type: this.config.challenge ?? "auto",
+      cdata: this.config.cdata,
+      clientId: this.cid,
+      embedOrigin: this.config.embedOrigin,
+    });
+    if (!init.ok) {
+      this.renderCheckbox("error", () => void this.begin());
+      this.cb.onError({ code: "ARGUS_INIT_FAILED", message: "could not start verification" });
+      return;
+    }
+
+    if (init.type === "behavior") {
+      // Invisible gate: submit the collected trail/signals, encrypted.
+      const trail: TrailPoint[] = sampler.points_();
+      const signals = this.collector.collect();
+      const tele = (init.payload as { telemetry?: { pub?: string } }).telemetry;
+      let telemetry: string | undefined;
+      if (tele?.pub) {
+        try {
+          telemetry = sealTelemetry(tele.pub, {
+            trail,
+            signals,
+            fingerprint: collectFingerprint(),
+            ts: Date.now(),
+          });
+        } catch {
+          telemetry = undefined;
+        }
+      }
+      const res = await this.client.answer({
+        sitekey: this.config.sitekey,
+        type: "behavior",
+        ticket: init.ticket,
+        answer: {},
+        telemetry,
+        trail,
+        signals: signals as unknown as Record<string, unknown>,
+        client: { id: this.cid },
+        cdata: this.config.cdata,
+      });
+      if (res.ok) {
+        setTimeout(() => this.succeed(res), 350);
+        return;
+      }
+      const next = "next" in res ? res.next : undefined;
+      if (next) {
+        this.collector = new SignalCollector();
+        await this.runChallenge({ type: next.type, ticket: next.ticket, payload: next.payload });
+        return;
+      }
+      this.renderCheckbox("error", () => void this.begin());
+      this.cb.onError({ code: res.error.code, message: res.error.message });
+      return;
+    }
+
+    await this.runChallenge({ type: init.type, ticket: init.ticket, payload: init.payload });
+  }
+
+  reset(): void {
+    this.collector.dispose();
+    this.collector = new SignalCollector();
+    this.mount();
+    this.cb.onReset?.();
+  }
+
+  destroy(): void {
+    this.collector.dispose();
+    this.root.replaceChildren();
+  }
+}

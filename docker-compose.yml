@@ -1,11 +1,11 @@
-# Argus CAPTCHA — single-service deployment.
+# Argus CAPTCHA — single-service deployment (pure API).
 #
 #   docker compose up --build
-#   open http://localhost:8080        <- built-in demo (verify + submit)
+#   health: http://localhost:8080/v1/healthz
 #
-# One service, one port. It serves the widget (/v1/widget/*), the challenge API,
-# the asset images, AND a built-in demo page at "/" that verifies tokens offline.
-# To protect YOUR site: point your page's SDK endpoint at http://your-host:8080
+# One service, one port: the challenge API, asset images, and the admin config API.
+# It does NOT serve the browser widget — that is the @argus-lib/captcha-web SDK,
+# rendered inline by your page. Point the SDK's `endpoint` at http://your-host:8080
 # and verify the token in your own backend with the matching offline SDK
 # (backends/node|java|go|php|...). Set a strong ARGUS_MASTER_KEY + site secret.
 services:

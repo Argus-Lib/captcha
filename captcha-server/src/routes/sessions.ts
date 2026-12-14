@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { randomBytes } from "node:crypto";
 import { b64urlEncode } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
+import type { SiteConfig } from "../types.js";
 import { getSite } from "./helpers.js";
 import { getProvider } from "../providers/index.js";
 
@@ -67,15 +68,12 @@ async function loadSession(ctx: ArgusContext, id: string): Promise<SessionRecord
   }
 }
 
-function widgetFor(ctx: ArgusContext, site: { provider?: string; providerConfig?: import("../types.js").ProviderConfig }, sitekey: string) {
+function widgetFor(site: { provider?: string; providerConfig?: import("../types.js").ProviderConfig }, sitekey: string) {
   const provider = site.provider ?? "argus";
   if (provider === "argus") {
-    return {
-      provider: "argus",
-      selfHosted: true,
-      widgetScript: `${ctx.opts.publicUrl}/v1/widget/index.js`,
-      sitekey,
-    };
+    // The web SDK renders the Argus challenge inline (self-hosted by the page);
+    // the server does not serve widget files.
+    return { provider: "argus", selfHosted: true, sitekey };
   }
   const p = getProvider(provider);
   if (!p) return { provider, selfHosted: false, error: `provider '${provider}' unavailable` };
@@ -88,7 +86,7 @@ export function sessionRoutes(app: FastifyInstance, ctx: ArgusContext) {
   app.post("/v1/session", async (req, reply) => {
     const body = (req.body ?? {}) as { sitekey?: string; secret?: string; cdata?: string };
     if (!body.sitekey || !body.secret) return reply.code(400).send({ ok: false, error: "sitekey+secret required" });
-    let site;
+    let site: SiteConfig;
     try {
       site = getSite(ctx, body.sitekey, req.ip);
     } catch {
@@ -115,7 +113,7 @@ export function sessionRoutes(app: FastifyInstance, ctx: ArgusContext) {
       sessionId,
       clientToken,
       provider: rec.provider,
-      widget: widgetFor(ctx, site, body.sitekey),
+      widget: widgetFor(site, body.sitekey),
       expiresAt: exp,
     });
   });
@@ -134,7 +132,7 @@ export function sessionRoutes(app: FastifyInstance, ctx: ArgusContext) {
       ok: true,
       provider: rec.provider,
       status: rec.status,
-      widget: widgetFor(ctx, site, rec.sitekey),
+      widget: widgetFor(site, rec.sitekey),
       expiresAt: rec.exp,
     });
   });

@@ -1,20 +1,27 @@
+import {
+  fromView,
+  generateSecret,
+  generateSiteCredentials,
+  toView,
+} from "../config/index.js";
 import type { FastifyInstance } from "fastify";
-import { randomBytes } from "node:crypto";
 import type { ArgusContext } from "../app.js";
-import type { SiteConfig } from "../types.js";
 import { listProviders } from "../providers/index.js";
-
-const b64url = (b: Buffer) => b.toString("base64url");
+import type { SiteConfig, SiteView } from "../types.js";
 
 /**
- * Internal admin / config API — manages sites + provider configuration.
- * Guarded by `ARGUS_ADMIN_TOKEN` (header `x-argus-admin` or `?token=`). Disabled
- * entirely when no admin token is configured.
+ * Internal admin / config API — manages sites + provider configuration on the
+ * shared SQLite store. Guarded by `ARGUS_ADMIN_TOKEN` (header `x-argus-admin` or
+ * `?token=`). Disabled entirely when no admin token is configured.
  *
- *   GET    /admin/api/sites                 → list sites (secrets redacted)
- *   GET    /admin/api/sites/:id             → one site (secret redacted)
- *   PUT    /admin/api/sites/:id             → create/replace a site
- *   DELETE /admin/api/sites/:id             → delete a site
+ * Contract (SiteView, secrets masked) is shared with captcha-admin and the CLI
+ * via @argus-lib/captcha-config.
+ *
+ *   GET    /admin/api/sites                 → list sites (grouped view, secrets redacted)
+ *   GET    /admin/api/sites/:id             → one site (grouped view)
+ *   POST   /admin/api/sites                 → create (generates siteKey/siteSecret)
+ *   PUT    /admin/api/sites/:id             → update (grouped view input)
+ *   DELETE /admin/api/sites/:id             → delete
  *   GET    /admin/api/providers             → available provider names
  */
 export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
@@ -27,15 +34,10 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
     return h === token || q === token;
   };
 
-  const redact = (s: SiteConfig) => ({
-    ...s,
-    secret: s.secret ? mask(s.secret) : "",
-    providerConfig: s.providerConfig
-      ? { ...s.providerConfig, appSecret: s.providerConfig.appSecret ? mask(s.providerConfig.appSecret) : undefined }
-      : undefined,
-  });
-
-  const guard = async (req: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply) => {
+  const guard = async (
+    req: import("fastify").FastifyRequest,
+    reply: import("fastify").FastifyReply,
+  ) => {
     if (!authorized(req)) {
       reply.code(401).send({ ok: false, error: "unauthorized" });
       return false;
@@ -55,34 +57,32 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
   app.get("/admin/api/sites", async (req, reply) => {
     if (!(await guard(req, reply))) return;
     const all = ctx.opts.configDb.all() as Record<string, SiteConfig>;
-    // include bootstrap (env/JSON) sites too, merged with DB
     const merged: Record<string, SiteConfig> = { ...ctx.opts.sites, ...all };
-    return reply.send({ sites: Object.entries(merged).map(([id, s]) => ({ sitekey: id, ...redact(s) })) });
+    return reply.send({ sites: Object.entries(merged).map(([id, s]) => toView(id, s)) });
   });
 
   // Create a site with a server-GENERATED sitekey + site secret (shown once).
-  // Body may include provider/providerConfig/options; sitekey & secret are NOT
-  // taken from the client — they are generated here.
   app.post("/admin/api/sites", async (req, reply) => {
     if (!(await guard(req, reply))) return;
-    const body = (req.body ?? {}) as Partial<SiteConfig> & { label?: string };
-    const sitekey = `ark_live_${b64url(randomBytes(9))}`;
-    const secret = `ars_live_${b64url(randomBytes(24))}`;
-    const site: SiteConfig = {
-      kid: body.kid ?? "k_default",
-      secret, // generated
-      provider: body.provider ?? "argus",
-      providerConfig: body.providerConfig, // appId/appSecret come from the vendor (manual)
-      allowedOrigins: body.allowedOrigins ?? ["*"],
-      accessibleIps: body.accessibleIps ?? [],
-      challenges: body.challenges ?? ["behavior", "pow", "slider", "image"],
-      tokenMode: body.tokenMode ?? "signed",
-      disabled: body.disabled ?? false,
+    const view = (req.body ?? {}) as Partial<SiteView>;
+    const { siteKey, secret } = generateSiteCredentials();
+    // Build over an empty base carrying the generated credentials, then apply the view.
+    const seeded: SiteConfig = {
+      kid: "k_default",
+      secret,
+      allowedOrigins: ["*"],
+      challenges: ["behavior", "pow", "slider", "image"],
     };
-    ctx.opts.configDb.upsert(sitekey, site);
-    ctx.opts.sites[sitekey] = site;
-    // Show generated credentials ONCE (the secret is never returned on list).
-    return reply.code(201).send({ ok: true, sitekey, secret, provider: site.provider });
+    const site = fromView(view, seeded);
+    ctx.opts.configDb.upsert(siteKey, site);
+    ctx.opts.sites[siteKey] = site;
+    // Show generated integration credentials ONCE.
+    return reply.code(201).send({
+      ok: true,
+      siteKey,
+      integration: { siteSecret: site.secret },
+      provider: site.provider === "argus" ? { kind: "argus" } : { kind: site.provider },
+    });
   });
 
   app.get("/admin/api/sites/:id", async (req, reply) => {
@@ -90,37 +90,25 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
     const id = (req.params as { id: string }).id;
     const s = (ctx.opts.configDb.get(id) as SiteConfig | null) ?? ctx.opts.sites[id];
     if (!s) return reply.code(404).send({ ok: false, error: "not found" });
-    return reply.send({ sitekey: id, ...redact(s) });
+    return reply.send(toView(id, s));
   });
 
   app.put("/admin/api/sites/:id", async (req, reply) => {
     if (!(await guard(req, reply))) return;
     const id = (req.params as { id: string }).id;
-    const body = (req.body ?? {}) as Partial<SiteConfig> & { providerConfig?: SiteConfig["providerConfig"]; regenerateSecret?: boolean };
+    const view = (req.body ?? {}) as Partial<SiteView> & { regenerateSecret?: boolean };
     if (!id) return reply.code(400).send({ ok: false, error: "sitekey required" });
-    // Merge with existing so partial updates work; a provided secret is used as-is
-    // (masked values coming back from the UI are replaced only if non-masked).
     const existing = (ctx.opts.configDb.get(id) as SiteConfig | null) ?? ctx.opts.sites[id];
-    // Secret rotation: regenerate a fresh site secret on demand.
-    const rotatedSecret = body.regenerateSecret ? `ars_live_${b64url(randomBytes(24))}` : undefined;
-    const site: SiteConfig = {
-      kid: body.kid ?? existing?.kid ?? "k_default",
-      secret: rotatedSecret ?? unmask(body.secret) ?? existing?.secret ?? "",
-      provider: body.provider ?? existing?.provider ?? "argus",
-      providerConfig: body.providerConfig ?? existing?.providerConfig,
-      allowedOrigins: body.allowedOrigins ?? existing?.allowedOrigins ?? ["*"],
-      accessibleIps: body.accessibleIps ?? existing?.accessibleIps ?? [],
-      challenges: body.challenges ?? existing?.challenges ?? ["behavior", "pow", "slider", "image"],
-      tokenMode: body.tokenMode ?? existing?.tokenMode ?? "signed",
-      disabled: body.disabled ?? existing?.disabled ?? false,
-    };
+    const rotatedSecret = view.regenerateSecret ? generateSecret() : undefined;
+    const site = fromView(view, existing, rotatedSecret);
     if (!site.secret) return reply.code(400).send({ ok: false, error: "secret required" });
-    if (site.providerConfig?.appSecret) site.providerConfig.appSecret = unmask(site.providerConfig.appSecret) ?? site.providerConfig.appSecret;
     ctx.opts.configDb.upsert(id, site);
-    // Reflect live: replace in the running sites map so new challenges use it.
-    ctx.opts.sites[id] = site;
-    // Return the rotated secret once (only when rotated).
-    return reply.send({ ok: true, sitekey: id, ...(rotatedSecret ? { secret: rotatedSecret } : {}) });
+    ctx.opts.sites[id] = site; // reflect live
+    return reply.send({
+      ok: true,
+      siteKey: id,
+      ...(rotatedSecret ? { integration: { siteSecret: rotatedSecret } } : {}),
+    });
   });
 
   app.delete("/admin/api/sites/:id", async (req, reply) => {
@@ -130,15 +118,4 @@ export function adminRoutes(app: FastifyInstance, ctx: ArgusContext) {
     delete ctx.opts.sites[id];
     return reply.send({ ok: true, removed });
   });
-}
-
-const MASK = "••••••";
-function mask(s: string): string {
-  return s.length <= 4 ? MASK : `${MASK}${s.slice(-4)}`;
-}
-/** A masked value round-tripping from the UI should keep the existing secret. */
-function unmask(s: string | undefined): string | undefined {
-  if (s === undefined) return undefined;
-  if (s.startsWith(MASK)) return undefined; // came back masked → keep existing
-  return s;
 }

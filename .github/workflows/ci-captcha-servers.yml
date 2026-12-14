@@ -1,0 +1,35 @@
+name: ci-captcha-servers
+
+# Cross-implementation conformance: build the node + rust API servers and prove
+# they are wire-compatible (tokens minted by one verify on the other).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  cross-impl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Node server
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @argus-lib/captcha-core build
+      - run: pnpm --filter @argus-lib/captcha-server build
+
+      # Rust server
+      - run: cargo build -p argus-server
+        working-directory: rust
+
+      # Same master key + site on both servers; tokens/tickets must interoperate.
+      - run: ./scripts/cross-servers.sh captcha-server/dist/main.js rust/target/debug/argus-server

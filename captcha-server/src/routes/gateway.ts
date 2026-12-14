@@ -1,3 +1,4 @@
+import type { SiteConfig } from "../types.js";
 import type { FastifyInstance } from "fastify";
 import { verifyToken } from "@argus-lib/captcha-core";
 import type { ArgusContext } from "../app.js";
@@ -31,7 +32,6 @@ export function verifyGatewayRoutes(app: FastifyInstance, ctx: ArgusContext) {
       return reply.send({
         provider: "argus",
         selfHosted: true,
-        widgetScript: `${ctx.opts.publicUrl}/v1/widget/index.js`,
         sitekey,
         challenges: site.challenges,
       });
@@ -58,7 +58,7 @@ export function verifyGatewayRoutes(app: FastifyInstance, ctx: ArgusContext) {
     if (!body.sitekey || !body.token) {
       return reply.code(400).send({ success: false, codes: ["ARGUS_INVALID_REQUEST"] });
     }
-    let site;
+    let site: SiteConfig;
     try {
       site = getSite(ctx, body.sitekey, req.ip);
     } catch {

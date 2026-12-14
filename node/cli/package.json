@@ -15,6 +15,7 @@
     "build": "echo 'cli is plain ESM (no build)'"
   },
   "dependencies": {
+    "@argus-lib/captcha-server": "workspace:*",
     "@argus-lib/captcha-core": "workspace:*"
   },
   "publishConfig": {

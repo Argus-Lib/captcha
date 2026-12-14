@@ -2,14 +2,14 @@
   "name": "@argus-lib/captcha",
   "version": "0.0.0",
   "private": true,
-  "description": "Argus — open, self-hostable, multi-language CAPTCHA toolkit. Security by design, not obscurity.",
+  "description": "Argus \u2014 open, self-hostable, multi-language CAPTCHA toolkit. Security by design, not obscurity.",
   "type": "module",
   "packageManager": "pnpm@10.12.3",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm -r --filter @argus-lib/captcha-core --filter @argus-lib/captcha-server --filter @argus-lib/captcha-web run build",
+    "build": "pnpm -r --filter @argus-lib/captcha-core --filter @argus-lib/captcha-server --filter @argus-lib/captcha-admin --filter @argus-lib/captcha-web run build",
     "test": "pnpm -r run test",
     "lint": "biome ci .",
     "format": "biome format --write .",
