@@ -1,8 +1,8 @@
 packages:
-  - "node/core"
-  - "node/cli"
+  - "backend-sdk/captcha-nodejs"
+  - "backend-sdk/captcha-nodejs/verify"
+  - "captcha-cli"
   - "captcha-admin"
-  - "captcha-server"
-  - "node/verify"
-  - "web"
+  - "captcha-server/node-server"
+  - "frontend-sdk/web-captcha"
   - "demo/web"

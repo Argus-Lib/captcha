@@ -1,5 +1,11 @@
-// Demo frontend: wires <argus-captcha> to the protected form.
-const cfg = window.ARGUS_DEMO || { sitekey: "ark_live_demo", endpoint: "http://localhost:8080" };
+// Demo frontend: wires the inline ArgusCaptcha SDK to the protected form.
+// The SDK renders the whole widget inline in this page (no iframe); the host
+// page only provides the mount container and displays the result.
+const cfg = window.ARGUS_DEMO || {
+  sitekey: "ark_live_demo",
+  endpoint: "http://localhost:8780",
+  endpoints: { node: "http://localhost:8780", rust: "http://localhost:8781" },
+};
 const mount = document.getElementById("argus");
 const tabs = document.getElementById("tabs");
 const form = document.getElementById("form");
@@ -7,12 +13,15 @@ const capInput = document.getElementById("cap");
 const submit = document.getElementById("submit");
 const result = document.getElementById("result");
 const msg = document.getElementById("msg");
+const backend = document.getElementById("backend");
 
-let currentChallenge = "auto";
+let currentChallenge = new URLSearchParams(location.search).get("challenge") || "auto";
 let token = null;
+let endpoint = new URLSearchParams(location.search).get("endpoint") || cfg.endpoint;
 
-// The host SDK is loaded as an ES module from the service.
-const { ArgusCaptcha } = await import(`${cfg.endpoint}/v1/widget/index.js`);
+// The SDK bundle is self-contained (inlined CSS + inlined PoW worker): a plain
+// dynamic import from the demo server is enough.
+const { ArgusCaptcha } = await import("/sdk/index.js");
 
 let captcha = null;
 function build(challenge) {
@@ -22,10 +31,11 @@ function build(challenge) {
   submit.disabled = true;
   captcha = new ArgusCaptcha({
     sitekey: cfg.sitekey,
-    endpoint: cfg.endpoint,
+    endpoint,
     challenge,
     theme: "light",
     language: "en",
+    embedOrigin: location.origin,
     onSuccess: (r) => {
       token = r.token;
       capInput.value = r.token;
@@ -35,7 +45,21 @@ function build(challenge) {
     onError: (e) => showResult("err", `Verification failed: ${e.code} — ${e.message}`),
   });
   captcha.mount(mount);
-  // The host page renders the "I'm human" checkbox; the user clicks it to start.
+}
+
+if (backend && cfg.endpoints) {
+  for (const [name, url] of Object.entries(cfg.endpoints)) {
+    const opt = document.createElement("option");
+    opt.value = url;
+    opt.textContent = `${name} — ${url}`;
+    if (url === endpoint) opt.selected = true;
+    backend.appendChild(opt);
+  }
+  backend.hidden = false;
+  backend.addEventListener("change", () => {
+    endpoint = backend.value;
+    build(currentChallenge);
+  });
 }
 
 tabs.addEventListener("click", (ev) => {
@@ -55,7 +79,7 @@ form.addEventListener("submit", async (ev) => {
     const res = await fetch("/api/submit", {
       method: "POST",
       headers: { "content-type": "application/json", "X-Argus-Token": token || "" },
-      body: JSON.stringify({ message: msg.value }),// NOTE: header carries the token
+      body: JSON.stringify({ message: msg.value }),
     });
     const data = await res.json();
     if (data.ok) {
@@ -75,4 +99,7 @@ function showResult(kind, html) {
   result.innerHTML = kind ? html : "";
 }
 
-build("auto");
+build(currentChallenge);
+for (const el of tabs.querySelectorAll(".tab")) {
+  el.classList.toggle("active", el.getAttribute("data-challenge") === currentChallenge);
+}

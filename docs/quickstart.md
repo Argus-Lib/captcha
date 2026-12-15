@@ -52,7 +52,7 @@ The user clicks **I'm human**. An invisible behavioral check runs; if it's not c
 Verification is **offline** — your backend never calls the Argus service.
 
 ```js
-// Node (backends/node or @argus-lib/captcha-server both export verifyToken)
+// Node (backend-sdk/captcha-nodejs or @argus-lib/captcha-server both export verifyToken)
 import { verifyToken } from "argus-captcha";
 const r = verifyToken(body.token, process.env.ARGUS_SITE_SECRET, { sitekey: "ark_live_acme" });
 if (!r.valid) throw new Error(r.code);

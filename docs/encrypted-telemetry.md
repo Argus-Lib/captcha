@@ -42,7 +42,7 @@ key    = HKDF(...);  bundle = GCM-open(iv, ct) → {trail, signals, fingerprint}
 
 ## What the fingerprint captures (self-hosted, no TDC)
 
-`web/src/fingerprint.ts` reads documented browser APIs only:
+`frontend-sdk/web-captcha/src/fingerprint.ts` reads documented browser APIs only:
 `ua, platform, languages, hardwareConcurrency, deviceMemory, devicePixelRatio,
 touchSupport, webdriver, timezone, canvas-hash, webgl vendor/renderer, audio-hash`.
 

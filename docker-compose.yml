@@ -7,12 +7,12 @@
 # It does NOT serve the browser widget — that is the @argus-lib/captcha-web SDK,
 # rendered inline by your page. Point the SDK's `endpoint` at http://your-host:8080
 # and verify the token in your own backend with the matching offline SDK
-# (backends/node|java|go|php|...). Set a strong ARGUS_MASTER_KEY + site secret.
+# (backend-sdk/captcha-nodejs|captcha-java|captcha-go|...). Set a strong ARGUS_MASTER_KEY + site secret.
 services:
   argus:
     build:
       context: .
-      dockerfile: captcha-server/Dockerfile
+      dockerfile: captcha-server/node-server/Dockerfile
     environment:
       PORT: "8080"
       # --- generate your own: npx @argus-lib/captcha-cli keygen (or openssl rand) ---

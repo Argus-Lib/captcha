@@ -46,9 +46,9 @@ jobs:
       # The rust/ workspace holds the core crate + the axum server; cargo test
       # runs the token/ticket/pow vector tests AND the server e2e tests.
       - run: cargo fmt --all -- --check
-        working-directory: rust
+        working-directory: captcha-server/rust-server
       - run: cargo clippy --workspace --all-targets -- -D warnings
-        working-directory: rust
+        working-directory: captcha-server/rust-server
       - run: make conformance-rust
 
   cpp:
@@ -67,7 +67,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Java verifier
         run: |
-          cd backends/java
+          cd backend-sdk/captcha-java
           gradle wrapper --gradle-version 8.9 || true
           ./gradlew build --no-daemon || gradle build --no-daemon
 
@@ -78,5 +78,5 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with: { version: "0.13.0" }
       - name: Zig build + test
-        working-directory: backends/zig
+        working-directory: backend-sdk/captcha-zig
         run: zig build test

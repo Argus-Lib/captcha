@@ -68,7 +68,7 @@ registry.addInterceptor(new ArgusInterceptor(sitekey, siteSecret, verifyUrl, mod
 ```
 
 The interceptor exposes claims to controllers via a request attribute; the
-controller body has no captcha code. (See `backends/java` for `ArgusVerifier`
+controller body has no captcha code. (See `backend-sdk/captcha-java` for `ArgusVerifier`
 which the interceptor calls for signed tokens; for opaque it POSTs to
 `/v1/siteverify`.)
 

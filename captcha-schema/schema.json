@@ -1,0 +1,8 @@
+{
+  "name": "argus-captcha-config",
+  "version": "1",
+  "description": "Argus CAPTCHA shared site-config SQLite schema",
+  "schemaFile": "schema.sql",
+  "tables": ["sites"],
+  "engines": ["sqlite"]
+}

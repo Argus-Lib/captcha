@@ -96,7 +96,7 @@ await fetch("/api/submit", { method: "POST", headers: cap.authHeaders() });
 ```
 
 > Full guide: [docs/backend-middleware.md](docs/backend-middleware.md). Manual
-> `verifyToken(token, secret)` is still available in every language (`backends/<lang>/`).
+> `verifyToken(token, secret)` is still available in every language (`backend-sdk/captcha-<lang>/`).
 
 ## 4. Generate keys & configure
 

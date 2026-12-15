@@ -5,15 +5,15 @@ and returns `{ valid, code, claims }`. Pick yours:
 
 | Language | Package / path | Status |
 |---|---|---|
-| Node | `backends/node` (npm `argus-captcha`) | ✅ tested |
-| Python | `backends/python` (zero deps) | ✅ tested |
-| Ruby | `backends/ruby` (zero deps) | ✅ tested |
-| PHP | `backends/php` (zero deps) | ✅ tested |
-| Go | `backends/go` (stdlib only) | ✅ tested |
-| Rust | `backends/rust` (hmac/sha2/serde) | ✅ tested |
-| C++ | `backends/cpp` (OpenSSL + nlohmann/json) | ✅ tested |
-| Java | `backends/java` (JDK17 + Jackson) | skeleton (needs JDK17) |
-| Zig | `backends/zig` (std only) | skeleton (needs zig) |
+| Node | `backend-sdk/captcha-nodejs` (npm `argus-captcha`) | ✅ tested |
+| Python | `backend-sdk/captcha-python` (zero deps) | ✅ tested |
+| Ruby | `backend-sdk/captcha-ruby` (zero deps) | ✅ tested |
+| PHP | `backend-sdk/captcha-php` (zero deps) | ✅ tested |
+| Go | `backend-sdk/captcha-go` (stdlib only) | ✅ tested |
+| Rust | `backend-sdk/captcha-rust` (hmac/sha2/serde) | ✅ tested |
+| C++ | `backend-sdk/captcha-cpp` (OpenSSL + nlohmann/json) | ✅ tested |
+| Java | `backend-sdk/captcha-java` (JDK17 + Jackson) | skeleton (needs JDK17) |
+| Zig | `backend-sdk/captcha-zig` (std only) | skeleton (needs zig) |
 
 Run them all:
 

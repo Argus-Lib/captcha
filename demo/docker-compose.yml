@@ -9,7 +9,7 @@ services:
   argus:
     build:
       context: ..
-      dockerfile: server/Dockerfile
+      dockerfile: captcha-server/node-server/Dockerfile
     environment:
       PORT: "8080"
       ARGUS_MASTER_KEY: "ASNFZ4mrze8BI0VniavN7w5cUYr6LwN9gUhykbpT1zo" # DEMO ONLY

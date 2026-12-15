@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// Cross-implementation crypto conformance: Node (node/core) ⇄ Rust (rust/core).
+// Cross-implementation crypto conformance: Node (backend-sdk/captcha-nodejs) ⇄ Rust (backend-sdk/captcha-rust).
 //
 // Mints a signed token with the TS reference, verifies it with the Rust binary
 // (via a tiny cargo example is heavy) — instead we exercise the shared spec
 // vectors both ways. This script is a light extra: it just asserts the TS core
 // verifies the spec vectors (run by `make conformance-node`), which combined with
-// rust/core/tests/{vectors,crypto_vectors}.rs validates both against the SAME
+// backend-sdk/captcha-rust/tests/{vectors,crypto_vectors}.rs validates both against the SAME
 // vectors. It also prints a freshly minted token for manual Rust checks.
 //
 // Usage: node scripts/cross-check.mjs   (run from repo root or any dir)
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
-const { verifyToken } = await import(join(root, "node/core/dist/index.js"));
+const { verifyToken } = await import(join(root, "backend-sdk/captcha-nodejs/dist/index.js"));
 const vectors = JSON.parse(readFileSync(join(root, "spec/vectors/token-v1.json"), "utf8"));
 
 let ok = 0;
@@ -39,5 +39,5 @@ for (const tc of vectors.invalid) {
     console.error(`✗ invalid ${tc.name}: got ${r.valid ? "VALID" : r.code}, want ${tc.code}`);
   }
 }
-console.log(`node/core token vectors: ${ok} passed, ${fail} failed`);
+console.log(`captcha-nodejs token vectors: ${ok} passed, ${fail} failed`);
 if (fail) process.exit(1);

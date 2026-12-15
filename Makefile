@@ -29,36 +29,36 @@ conformance: ## Run token vectors against every backend
 	@echo "== conformance done =="
 
 conformance-node:
-	@if command -v node >/dev/null; then node node/verify/conformance.mjs $(VECTOR); else echo "SKIP node (absent)"; fi
+	@if command -v node >/dev/null; then node backend-sdk/captcha-nodejs/conformance.mjs $(VECTOR); else echo "SKIP node (absent)"; fi
 
 conformance-php:
-	@if command -v php >/dev/null; then php php/conformance.php $(VECTOR) 2>/dev/null; else echo "SKIP php (absent)"; fi
+	@if command -v php >/dev/null; then php backend-sdk/captcha-php/conformance.php $(VECTOR) 2>/dev/null; else echo "SKIP php (absent)"; fi
 
 conformance-go:
-	@if command -v go >/dev/null; then (cd go && go test ./... -run TestVectors -count=1); else echo "SKIP go (absent)"; fi
+	@if command -v go >/dev/null; then (cd backend-sdk/captcha-go && go test ./... -run TestVectors -count=1); else echo "SKIP go (absent)"; fi
 
 conformance-rust:
-	@if command -v cargo >/dev/null; then (cd rust && cargo test --quiet 2>/dev/null | tail -3); else echo "SKIP rust (absent)"; fi
+	@if command -v cargo >/dev/null; then (cd captcha-server/rust-server && cargo test --workspace --quiet 2>/dev/null | tail -3) && (cd backend-sdk/captcha-rust && cargo test --quiet 2>/dev/null | tail -3); else echo "SKIP rust (absent)"; fi
 
 conformance-python:
-	@if command -v python3 >/dev/null; then python3 python/conformance.py $(VECTOR); else echo "SKIP python (absent)"; fi
+	@if command -v python3 >/dev/null; then python3 backend-sdk/captcha-python/conformance.py $(VECTOR); else echo "SKIP python (absent)"; fi
 
 conformance-ruby:
-	@if command -v ruby >/dev/null; then ruby ruby/conformance.rb $(VECTOR); else echo "SKIP ruby (absent)"; fi
+	@if command -v ruby >/dev/null; then ruby backend-sdk/captcha-ruby/conformance.rb $(VECTOR); else echo "SKIP ruby (absent)"; fi
 
 conformance-java:
-	@if command -v java >/dev/null && java -version >/dev/null 2>&1; then (cd java && ./gradlew test 2>/dev/null || echo "java: configure Gradle/JDK17"); else echo "SKIP java (no JDK runtime)"; fi
+	@if command -v java >/dev/null && java -version >/dev/null 2>&1; then (cd backend-sdk/captcha-java && ./gradlew test 2>/dev/null || echo "java: configure Gradle/JDK17"); else echo "SKIP java (no JDK runtime)"; fi
 
 conformance-zig:
-	@if command -v zig >/dev/null; then (cd zig && zig build test); else echo "SKIP zig (absent)"; fi
+	@if command -v zig >/dev/null; then (cd backend-sdk/captcha-zig && zig build test); else echo "SKIP zig (absent)"; fi
 
 conformance-cpp:
 	@if command -v cmake >/dev/null && command -v c++ >/dev/null; then \
-	  (cd cpp && cmake -S . -B build -DARGUS_VECTOR=$(abspath $(VECTOR)) >/dev/null && cmake --build build >/dev/null && ./build/vectors_test $(abspath $(VECTOR))); \
+	  (cd backend-sdk/captcha-cpp && cmake -S . -B build -DARGUS_VECTOR=$(abspath $(VECTOR)) >/dev/null && cmake --build build >/dev/null && ./build/vectors_test $(abspath $(VECTOR))); \
 	else echo "SKIP cpp (no cmake/compiler)"; fi
 
 demo: ## Run the full demo stack (docker compose)
 	cd demo && docker compose up --build
 
 clean:
-	rm -rf node_modules node/*/dist captcha-server/dist cpp/build rust/target
+	rm -rf node_modules backend-sdk/captcha-nodejs/dist backend-sdk/captcha-nodejs/verify/dist captcha-server/node-server/dist captcha-admin/dist frontend-sdk/web-captcha/dist backend-sdk/captcha-cpp/build captcha-server/rust-server/target

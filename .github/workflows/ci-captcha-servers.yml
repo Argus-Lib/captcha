@@ -29,7 +29,7 @@ jobs:
 
       # Rust server
       - run: cargo build -p argus-server
-        working-directory: rust
+        working-directory: captcha-server/rust-server
 
       # Same master key + site on both servers; tokens/tickets must interoperate.
-      - run: ./scripts/cross-servers.sh captcha-server/dist/main.js rust/target/debug/argus-server
+      - run: ./scripts/cross-servers.sh captcha-server/node-server/dist/main.js captcha-server/rust-server/target/debug/argus-server

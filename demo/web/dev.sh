@@ -15,7 +15,6 @@ export ARGUS_ALLOWED_ORIGINS="http://localhost:${DEMO_PORT},http://127.0.0.1:${D
 export ARGUS_PUBLIC_URL="http://localhost:${ARGUS_PORT}"
 export PORT="${ARGUS_PORT}"
 export ARGUS_POW_BITS="${ARGUS_POW_BITS:-14}"
-export ARGUS_WIDGET_DIR="$(pwd)/sdks/web/dist"
 export ARGUS_TEST_MODE="${ARGUS_TEST_MODE:-1}"
 
 echo "Building packages..."
@@ -24,7 +23,7 @@ pnpm --filter @argus-lib/captcha-web build >/dev/null
 pnpm --filter @argus-lib/captcha-server build >/dev/null
 
 echo "Starting Argus service on :${ARGUS_PORT} ..."
-node server/dist/main.js &
+node captcha-server/node-server/dist/main.js &
 ARGUS_PID=$!
 
 echo "Starting demo site on :${DEMO_PORT} ..."

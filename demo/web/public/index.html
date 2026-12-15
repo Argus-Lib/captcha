@@ -32,7 +32,9 @@
       <p class="sub">All four challenges are judged on the server; the answer never leaves the encrypted ticket.</p>
 
       <div class="card">
-        <div class="tabs" id="tabs">
+        <label for="backend" style="margin-top:0">API server</label>
+        <select id="backend" hidden style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font:inherit"></select>
+        <div class="tabs" id="tabs" style="margin-top:16px">
           <button class="tab active" data-challenge="auto">Auto (I'm human)</button>
           <button class="tab" data-challenge="pow">PoW</button>
           <button class="tab" data-challenge="slider">Slider</button>
