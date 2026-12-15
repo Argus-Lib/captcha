@@ -63,7 +63,7 @@ column tells you what to install; the `dir` column is where the source lives.
 | `captcha-admin/` | Standalone **admin console** (Fastify + EJS), manages sites/providers against the shared config or a server's admin API | `@argus-lib/captcha-admin` | `npm i @argus-lib/captcha-admin` |
 | `captcha-cli/` | `argus-captcha` ops CLI: site create/list/update/delete/rotate, export/import, keygen, verify | `@argus-lib/captcha-cli` | `npx @argus-lib/captcha-cli help` |
 | `captcha-schema/` | Canonical SQLite config DB schema (`schema.sql` + `schema.json`), pulled by the operator CLI | — | — |
-| `frontend-sdk/web-captcha/` | **Browser widget SDK** — `<argus-captcha>` element / `ArgusCaptcha`, rendered **inline** in the host page (no iframe, no server-side page) | `@argus-lib/captcha-web` | `npm i @argus-lib/captcha-web` |
+| `frontend-sdk/web-captcha/` | **Browser widget SDK** — `<argus-captcha>` element / `ArgusCaptcha`: inline "I'm human" checkbox, visible challenges open in a centered modal (no iframe, no server-side page) | `@argus-lib/captcha-web` | `npm i @argus-lib/captcha-web` |
 | `frontend-sdk/android-captcha/` | Kotlin WebView shell for Android apps | (Maven/SPM, not npm) | — |
 | `frontend-sdk/ios-captcha/` | Swift WKWebView shell for iOS apps | (SPM, not npm) | — |
 | `backend-sdk/captcha-nodejs/` | **Node/TS crypto & token engine** (`@argus-lib/captcha-core`) + backend verify **middleware** (`verify/`, `@argus-lib/captcha-verify`) | `@argus-lib/captcha-core` · `@argus-lib/captcha-verify` | `npm i @argus-lib/captcha-core` |

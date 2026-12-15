@@ -152,3 +152,76 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
 .argus-behavior { min-height: 60px; display: flex; align-items: center; padding: 10px 12px; border: 1px dashed var(--argus-border); border-radius: 8px; }
 .argus-error { color: var(--argus-error); font-size: 13px; padding: 8px 12px; }
 .argus-prompt { font-size: 14px; color: var(--argus-fg); font-weight: 600; }
+
+/* Centered modal that hosts visible challenges (slider / image / pow).
+   Opened over the host page when the visitor clicks "I'm human". */
+.argus-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+  animation: argus-fade-in 0.15s ease-out;
+}
+.argus-popup {
+  --argus-bg: #ffffff;
+  --argus-fg: #1a1a1a;
+  --argus-border: #d0d5dd;
+  --argus-accent: #2563eb;
+  --argus-error: #dc2626;
+  --argus-muted: #667085;
+  width: min(420px, 100%);
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: var(--argus-bg);
+  color: var(--argus-fg);
+  border: 1px solid var(--argus-border);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  animation: argus-pop-in 0.18s ease-out;
+}
+.argus-popup[data-theme="dark"] {
+  --argus-bg: #1b1f24;
+  --argus-fg: #e6e8eb;
+  --argus-border: #3a3f45;
+  --argus-accent: #60a5fa;
+  --argus-error: #f87171;
+  --argus-muted: #9aa4b2;
+}
+.argus-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--argus-border);
+  color: var(--argus-muted);
+  font-size: 13px;
+}
+.argus-popup-title { font-weight: 600; letter-spacing: 0.02em; }
+.argus-popup-close {
+  background: transparent;
+  border: 0;
+  color: var(--argus-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.argus-popup-close:hover { color: var(--argus-fg); }
+.argus-popup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px 20px;
+}
+.argus-popup-body .argus-row { width: 100%; }
+@keyframes argus-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes argus-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

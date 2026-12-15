@@ -104,6 +104,10 @@ for (const challenge of ["pow", "slider", "image"]) {
       .not.toBe("");
     const current = init.find((i) => i.type === challenge) as InitPayload;
 
+    // Visible challenges open in a centered modal dialog over the page.
+    await expect(page.locator(".argus-popup-overlay")).toBeVisible();
+    await expect(page.locator(".argus-popup")).toBeVisible();
+
     const token = await driveChallenge(page, challenge, current);
     expect(token).not.toBe("");
 
@@ -111,8 +115,24 @@ for (const challenge of ["pow", "slider", "image"]) {
     await page.click("#submit");
     await expect(page.locator("#result")).toContainText("Form accepted", { timeout: 5000 });
     await expect(page.locator("#result")).toContainText(`challenge=${challenge}`);
+    // The modal closes once the challenge passes.
+    await expect(page.locator(".argus-popup-overlay")).toHaveCount(0);
   });
 }
+
+test("closing the challenge popup returns to the idle checkbox", async ({ page }) => {
+  await page.goto(`${DEMO}/?challenge=slider`, { waitUntil: "networkidle" });
+  await page.locator(".argus-checkbox").click();
+  await expect(page.locator(".argus-popup")).toBeVisible({ timeout: 15000 });
+  await page.locator(".argus-popup-close").click();
+  await expect(page.locator(".argus-popup-overlay")).toHaveCount(0);
+  await expect(page.locator(".argus-checkbox")).toBeEnabled();
+  // Escape also dismisses the modal.
+  await page.locator(".argus-checkbox").click();
+  await expect(page.locator(".argus-popup")).toBeVisible({ timeout: 15000 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".argus-popup-overlay")).toHaveCount(0);
+});
 
 test("rejects submission with no token", async ({ page }) => {
   await page.goto(`${DEMO}/`, { waitUntil: "networkidle" });

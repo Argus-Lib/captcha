@@ -1,8 +1,10 @@
 # Argus web widget SDK (`@argus-lib/captcha-web`)
 
 A standalone browser SDK that renders the CAPTCHA **inline in your own page** —
-no iframe, no separate widget page served by the backend. All display options
-(`theme`, `language`, `challenge`, `cdata`) are set on the client. The API server
+no iframe, no separate widget page served by the backend. The "I'm human"
+checkbox renders inline; visible challenges (slider / image / pow) open in a
+centered modal dialog over the host page (closable with × or Escape). All
+display options (`theme`, `language`, `challenge`, `cdata`) are set on the client. The API server
 (node or rust) is pure API; the SDK is the entire frontend.
 
 ## Load
@@ -52,7 +54,7 @@ backend with the offline SDK or `POST /v1/siteverify`.
 ## Third-party providers
 
 `GET /v1/providers/:sitekey` tells the SDK which provider backs the site. For
-`argus` it renders the inline challenge above; for `turnstile`/`recaptcha` it
+`argus` it renders the inline checkbox + modal challenge above; for `turnstile`/`recaptcha` it
 loads and renders the vendor widget in the same container. The business backend
 verifies via the unified `POST /v1/verify` gateway.
 
