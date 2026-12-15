@@ -7,6 +7,7 @@ import {
 } from "./client.js";
 import { collectFingerprint } from "./fingerprint.js";
 import { detectLocale, strings } from "./i18n.js";
+import { ARGUS_LOGO_SVG } from "./logo.js";
 import { PANES } from "./panes.js";
 import { sealTelemetry } from "./telemetry.js";
 import { SignalCollector, TrailSampler } from "./trail.js";
@@ -45,6 +46,10 @@ interface ChallengeRef {
 
 type BoxState = "idle" | "checking" | "verified" | "error";
 
+/** Refresh glyph for the popup header (inline SVG, inherits currentColor). */
+const ARGUS_REFRESH_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+
 export class ArgusWidgetEngine {
   private client: ArgusClient;
   private cid: string;
@@ -54,6 +59,9 @@ export class ArgusWidgetEngine {
   /** Active modal dialog (visible challenges render here instead of inline). */
   private popup: HTMLElement | null = null;
   private popupBody: HTMLElement | null = null;
+  private popupRefresh: HTMLButtonElement | null = null;
+  /** Challenge type currently displayed in the popup (for the refresh button). */
+  private currentType: string | null = null;
   /** Run generation — bumped on cancel/destroy to invalidate stale answers. */
   private session = 0;
   private onKey = (e: KeyboardEvent) => {
@@ -110,7 +118,7 @@ export class ArgusWidgetEngine {
             : this.labels.human;
     const brand = document.createElement("span");
     brand.className = "argus-brand";
-    brand.textContent = "Argus";
+    brand.innerHTML = ARGUS_LOGO_SVG;
     wrap.append(box, label, brand);
     if (state === "idle" || state === "error") wrap.addEventListener("click", onClick);
     else wrap.disabled = true;
@@ -147,6 +155,8 @@ export class ArgusWidgetEngine {
     // only the "I'm human" checkbox (now in its "checking" state).
     const host = this.openPopup();
     if (!host) return;
+    this.currentType = challenge.type;
+    this.setRefreshVisible(challenge.type === "slider" || challenge.type === "image");
     const run = this.session;
     await pane(host, {
       client: this.client,
@@ -179,6 +189,33 @@ export class ArgusWidgetEngine {
     });
   }
 
+  /** Request a fresh challenge of `type` (or the current type) into the modal. */
+  private async refreshChallenge(type: string | null = this.currentType): Promise<void> {
+    if (!type) return;
+    const run = ++this.session;
+    this.collector = new SignalCollector();
+    if (this.popupBody) this.popupBody.replaceChildren();
+    this.setRefreshVisible(false);
+    const res = await this.client.init({
+      sitekey: this.config.sitekey,
+      type,
+      variant: type === "image" ? "grid" : undefined,
+      cdata: this.config.cdata,
+      clientId: this.cid,
+      embedOrigin: this.config.embedOrigin,
+    });
+    if (run !== this.session) return; // cancelled / re-refreshed while in flight
+    if (!res.ok) {
+      this.showError("ARGUS_INIT_FAILED", "could not refresh challenge");
+      return;
+    }
+    await this.runChallenge({ type: res.type, ticket: res.ticket, payload: res.payload });
+  }
+
+  private setRefreshVisible(visible: boolean): void {
+    if (this.popupRefresh) this.popupRefresh.hidden = !visible;
+  }
+
   /** Open (or clear) the centered modal dialog that hosts visible challenges. */
   private openPopup(): HTMLElement | null {
     if (!this.popup) {
@@ -199,6 +236,16 @@ export class ArgusWidgetEngine {
       const title = document.createElement("span");
       title.className = "argus-popup-title";
       title.textContent = "Argus";
+      const actions = document.createElement("span");
+      actions.className = "argus-popup-actions";
+      const refresh = document.createElement("button");
+      refresh.type = "button";
+      refresh.className = "argus-popup-refresh";
+      refresh.setAttribute("aria-label", this.labels.refresh);
+      refresh.title = this.labels.refresh;
+      refresh.innerHTML = ARGUS_REFRESH_ICON;
+      refresh.hidden = true;
+      refresh.addEventListener("click", () => void this.refreshChallenge());
       const close = document.createElement("button");
       close.type = "button";
       close.className = "argus-popup-close";
@@ -206,7 +253,8 @@ export class ArgusWidgetEngine {
       close.title = this.labels.close;
       close.textContent = "×";
       close.addEventListener("click", () => this.cancelPopup());
-      header.append(title, close);
+      actions.append(refresh, close);
+      header.append(title, actions);
 
       const body = document.createElement("div");
       body.className = "argus-popup-body";
@@ -217,6 +265,7 @@ export class ArgusWidgetEngine {
       document.addEventListener("keydown", this.onKey);
       this.popup = overlay;
       this.popupBody = body;
+      this.popupRefresh = refresh;
     }
     if (this.popupBody) this.popupBody.replaceChildren();
     return this.popupBody;
@@ -227,6 +276,8 @@ export class ArgusWidgetEngine {
     this.popup?.remove();
     this.popup = null;
     this.popupBody = null;
+    this.popupRefresh = null;
+    this.currentType = null;
   }
 
   /** User dismissed the modal: abort the run and return to the idle checkbox. */

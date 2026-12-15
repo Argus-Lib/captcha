@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
 /**
  * End-to-end: a human clicks "I'm human" in the inline SDK widget, solves
@@ -147,4 +147,46 @@ test("rejects a tampered token", async ({ page }) => {
     data: { token: "argus.v1.eyJ2IjoxfQ.AAAA" },
   });
   expect(resp.status()).toBe(403);
+});
+
+test("popup has refresh, and the brand mark turns green on success", async ({ page }) => {
+  await page.goto(`${DEMO}/?challenge=image`, { waitUntil: "networkidle" });
+  // Brand mark is the inline Argus monogram SVG (currentColor) in the checkbox.
+  const brand = page.locator(".argus-checkbox .argus-brand svg");
+  await expect(brand).toBeVisible();
+  const idleColor = await brand.evaluate((el) => getComputedStyle(el).color);
+
+  const inits: InitPayload[] = [];
+  page.on("response", async (r) => {
+    if (r.url().endsWith("/v1/challenge/init")) {
+      try {
+        const obj = (await r.json()) as Omit<InitPayload, "ticket">;
+        inits.push({ ...obj, ticket: r.headers()["x-argus-ticket"] ?? "" });
+      } catch {
+        /* ignore */
+      }
+    }
+  });
+
+  await page.locator(".argus-checkbox").click();
+  await expect(page.locator(".argus-popup")).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => inits.length, { timeout: 15000 }).toBe(1);
+
+  // Refresh button shown for image challenges; clicking it issues a new init.
+  const refresh = page.locator(".argus-popup-refresh");
+  await expect(refresh).toBeVisible();
+  await refresh.click();
+  await expect.poll(() => inits.length, { timeout: 15000 }).toBe(2);
+  const refreshed = inits[1];
+  if (!refreshed) throw new Error("second challenge init was not captured");
+  expect(refreshed.type).toBe("image");
+
+  // Solve the refreshed image challenge and confirm the mark recolors to success green.
+  const token = await driveChallenge(page, "image", refreshed);
+  expect(token).not.toBe("");
+  await expect(page.locator(".argus-popup-overlay")).toHaveCount(0);
+  await expect
+    .poll(() => brand.evaluate((el) => getComputedStyle(el).color), { timeout: 5000 })
+    .not.toBe(idleColor);
+  expect(await brand.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(22, 163, 74)");
 });

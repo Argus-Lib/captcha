@@ -14,6 +14,7 @@ export interface Strings {
   moveToContinue: string;
   error: string;
   close: string;
+  refresh: string;
   ariaCheckbox: string;
   ariaSlider: string;
   ariaImageGrid: string;
@@ -32,6 +33,7 @@ const en: Strings = {
   moveToContinue: "Please move your cursor / tap to continue.",
   error: "Verification failed",
   close: "Close",
+  refresh: "Refresh challenge",
   ariaCheckbox: "I'm human — start verification",
   ariaSlider: "Slide the puzzle piece to the gap",
   ariaImageGrid: "Click the requested images, then press Verify",
@@ -50,6 +52,7 @@ const zh: Strings = {
   moveToContinue: "请移动鼠标或轻触屏幕继续。",
   error: "验证失败",
   close: "关闭",
+  refresh: "换一张",
   ariaCheckbox: "我是人类——开始验证",
   ariaSlider: "拖动拼图块到缺口",
   ariaImageGrid: "点击要求的图案，然后点验证",

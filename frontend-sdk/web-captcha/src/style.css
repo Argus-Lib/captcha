@@ -15,9 +15,22 @@ html[data-theme="dark"] {
   --argus-error: #f87171;
   --argus-muted: #9aa4b2;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; background: transparent; color: var(--argus-fg); }
-#root { padding: 8px; min-height: 74px; display: flex; flex-direction: column; gap: 8px; }
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--argus-fg);
+}
+#root {
+  padding: 8px;
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
 /* "I'm human" checkbox — primary entry, mirrors mainstream widgets */
 .argus-checkbox {
@@ -35,28 +48,69 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
   cursor: pointer;
   text-align: left;
 }
-.argus-checkbox:disabled { cursor: default; }
-.argus-checkbox:not(:disabled):hover { border-color: var(--argus-accent); }
+.argus-checkbox:disabled {
+  cursor: default;
+}
+.argus-checkbox:not(:disabled):hover {
+  border-color: var(--argus-accent);
+}
 .argus-box {
-  width: 24px; height: 24px; flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
   border: 2px solid var(--argus-border);
   border-radius: 4px;
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
 }
-.argus-state-verified .argus-box { border-color: #16a34a; background: #16a34a; }
-.argus-state-checking .argus-box { border-color: var(--argus-accent); }
-.argus-check { color: #fff; font-size: 15px; line-height: 1; }
+.argus-state-verified .argus-box {
+  border-color: #16a34a;
+  background: #16a34a;
+}
+.argus-state-checking .argus-box {
+  border-color: var(--argus-accent);
+}
+.argus-check {
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+}
 .argus-spinner {
-  width: 16px; height: 16px; border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--argus-accent) 30%, transparent);
   border-top-color: var(--argus-accent);
   animation: argus-spin 0.8s linear infinite;
 }
-@keyframes argus-spin { to { transform: rotate(360deg); } }
-.argus-label { flex: 1; }
-.argus-state-error .argus-label { color: var(--argus-error); }
-.argus-brand { font-size: 12px; color: var(--argus-muted); letter-spacing: 0.02em; }
+@keyframes argus-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.argus-label {
+  flex: 1;
+}
+.argus-state-error .argus-label {
+  color: var(--argus-error);
+}
+.argus-brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--argus-muted);
+  transition: color 0.2s ease;
+}
+.argus-brand svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+.argus-state-verified .argus-brand {
+  color: #16a34a;
+}
 
 .argus-row {
   display: flex;
@@ -102,14 +156,24 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
   color: var(--argus-muted);
   margin-top: 8px;
 }
-.argus-image { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.argus-image {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
 .argus-image-stage {
   position: relative;
   margin: 0 auto;
   border-radius: 6px;
   overflow: hidden;
 }
-.argus-image-img { display: block; width: 100% !important; height: 100% !important; max-width: none; }
+.argus-image-img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+}
 .argus-grid-layer {
   position: absolute;
   inset: 0;
@@ -128,30 +192,70 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
   cursor: pointer;
   transition: background 0.12s, box-shadow 0.12s;
 }
-.argus-grid-cell:hover { background: rgba(37, 99, 235, 0.12); }
+.argus-grid-cell:hover {
+  background: rgba(37, 99, 235, 0.12);
+}
 .argus-grid-cell.selected {
   background: rgba(37, 99, 235, 0.28);
   box-shadow: inset 0 0 0 2px var(--argus-accent);
 }
-.argus-actions { display: flex; justify-content: center; width: 100%; margin-top: 4px; }
+.argus-actions {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+}
 .argus-mark {
-  position: absolute; width: 18px; height: 18px; border-radius: 50%;
-  border: 3px solid var(--argus-accent); transform: translate(-50%, -50%); pointer-events: none;
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--argus-accent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
   background: rgba(37, 99, 235, 0.2);
 }
 .argus-input {
-  width: 100%; max-width: 240px; padding: 10px 12px; font-size: 16px;
-  border: 1px solid var(--argus-border); border-radius: 8px;
-  background: var(--argus-bg); color: var(--argus-fg);
+  width: 100%;
+  max-width: 240px;
+  padding: 10px 12px;
+  font-size: 16px;
+  border: 1px solid var(--argus-border);
+  border-radius: 8px;
+  background: var(--argus-bg);
+  color: var(--argus-fg);
 }
 .argus-btn {
-  padding: 10px 16px; font-size: 14px; border-radius: 8px; border: 0;
-  background: var(--argus-accent); color: #fff; cursor: pointer;
+  padding: 10px 16px;
+  font-size: 14px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--argus-accent);
+  color: #fff;
+  cursor: pointer;
 }
-.argus-btn:disabled { opacity: 0.6; cursor: default; }
-.argus-behavior { min-height: 60px; display: flex; align-items: center; padding: 10px 12px; border: 1px dashed var(--argus-border); border-radius: 8px; }
-.argus-error { color: var(--argus-error); font-size: 13px; padding: 8px 12px; }
-.argus-prompt { font-size: 14px; color: var(--argus-fg); font-weight: 600; }
+.argus-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.argus-behavior {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px dashed var(--argus-border);
+  border-radius: 8px;
+}
+.argus-error {
+  color: var(--argus-error);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.argus-prompt {
+  font-size: 14px;
+  color: var(--argus-fg);
+  font-weight: 600;
+}
 
 /* Centered modal that hosts visible challenges (slider / image / pow).
    Opened over the host page when the visitor clicks "I'm human". */
@@ -173,15 +277,15 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
   --argus-accent: #2563eb;
   --argus-error: #dc2626;
   --argus-muted: #667085;
-  width: min(420px, 100%);
+  width: min(392px, 100%);
   max-width: 100%;
   max-height: calc(100vh - 32px);
   overflow: auto;
   background: var(--argus-bg);
   color: var(--argus-fg);
   border: 1px solid var(--argus-border);
-  border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   animation: argus-pop-in 0.18s ease-out;
 }
@@ -197,31 +301,70 @@ html, body { margin: 0; background: transparent; color: var(--argus-fg); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 8px 10px 8px 14px;
   border-bottom: 1px solid var(--argus-border);
   color: var(--argus-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
-.argus-popup-title { font-weight: 600; letter-spacing: 0.02em; }
+.argus-popup-title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.argus-popup-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.argus-popup-refresh,
 .argus-popup-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   background: transparent;
   border: 0;
+  border-radius: 6px;
   color: var(--argus-muted);
-  font-size: 22px;
-  line-height: 1;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 0;
 }
-.argus-popup-close:hover { color: var(--argus-fg); }
+.argus-popup-refresh:hover,
+.argus-popup-close:hover {
+  color: var(--argus-fg);
+  background: color-mix(in srgb, var(--argus-fg) 8%, transparent);
+}
+.argus-popup-refresh svg {
+  display: block;
+}
+.argus-popup-close {
+  font-size: 20px;
+  line-height: 1;
+}
 .argus-popup-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 16px 20px;
+  gap: 8px;
+  padding: 12px;
 }
-.argus-popup-body .argus-row { width: 100%; }
-@keyframes argus-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.argus-popup-body .argus-row {
+  width: 100%;
+}
+@keyframes argus-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes argus-pop-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
